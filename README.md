@@ -38,6 +38,10 @@ Launch `start.cmd` or `npm start` from the repository root. Keep `vendor/leaflet
 
 The supported Topcon/Sino layout uses **Name, B, L, 84H**. Both website copies keep the same height checks, original measurement IDs and collection-time playback. See [GitHub Desktop instructions](docs/GITHUB_SHARING.md#commit-with-github-desktop) to commit local changes.
 
+Chinese SOUTH S20 TXT exports are supported with `点名,纬度,经度,椭球高` headings in any column order, including exports with additional receiver fields. Traditional headings (`點名,緯度,經度,橢球高`) and `大地高` are also recognized. WGS84 height comes from the ellipsoidal-height field; the separate `高程`, N/E and antenna-height fields are not substituted. `本地时间` / `本地時間` is retained for collection-time playback when present. All repeated observations and source coordinate precision are preserved.
+
+File decoding supports UTF-8 and UTF-16 LE/BE with or without a BOM, plus GB18030 (including GBK/GB2312 exports) and Big5. Decoding is strict: an explicit BOM determines the encoding, and BOM-less fallback encodings must produce recognized receiver or grid headings. This prevents a successful but garbled Chinese decode from selecting the wrong mapping. Headerless files dropped into the Paste coordinates box use its EN/NE selection.
+
 If the map library is missing, no OSM tile requests can start. Run `npm test` to check that the page assets exist and that Leaflet/converter load before the map/application scripts. Open the app through its local web address for OSM background tiles; direct `file://` mode shows observation overlays without requesting tiles.
 
 ## Downloads

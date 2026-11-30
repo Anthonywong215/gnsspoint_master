@@ -18,10 +18,11 @@
     hkpd: 26.009,
   });
   const ALIASES = {
-    name: ["pointname", "pointid", "name", "id"],
-    lat: ["latitude", "lat"],
-    long: ["longitude", "long", "lon", "lng"],
-    elevation: ["elevation"],
+    name: ["pointname", "pointid", "name", "id", "点名", "點名", "点号", "點號"],
+    lat: ["latitude", "lat", "纬度", "緯度"],
+    long: ["longitude", "long", "lon", "lng", "经度", "經度"],
+    // 高程 is a separate receiver height, not WGS84 ellipsoidal height.
+    elevation: ["elevation", "椭球高", "橢球高", "大地高"],
   };
   const ERRORS = {
     1: "Missing mandatory parameter",
@@ -454,22 +455,7 @@
     return null;
   }
 
-  function parseExport(
-    input,
-    source = "export.txt",
-    { angleFormat = "auto" } = {},
-  ) {
-    if (!ANGLE_FORMATS.includes(angleFormat))
-      throw new Error("Unknown coordinate format.");
-    const text = input.replace(/^\uFEFF/, "");
-    if (!text.trim()) throw new Error("This file is empty.");
-    const header = text.split(/\r\n|\n|\r/).find((line) => line.trim()) || "";
-    const delimiter = [",", "\t", ";"].sort(
-      (a, b) => header.split(b).length - header.split(a).length,
-    )[0];
-    const records = parseDelimited(text, delimiter);
-    if (!records.length) throw new Error("This file is empty.");
-    const headers = records[0].cells.map(normalize);
+  function resolveExportHeader(headers) {
     // Topcon's "Elevation" is not its ellipsoidal height. Select a complete
     // receiver schema before resolving fields; never fall back to that column.
     const topcon = headers.some((name) => ["b", "l", "84h"].includes(name));
@@ -484,12 +470,17 @@
       : prepared
         ? { ...ALIASES, name: ["id"], elevation: ["height"] }
         : ALIASES;
+    const south =
+      !topcon &&
+      headers.some((name) => ["椭球高", "橢球高", "大地高"].includes(name));
     const profile = topcon
       ? "Topcon"
       : prepared
         ? "Prepared WGS84"
-        : "Standard";
-    const fieldMapping = topcon
+        : south
+          ? "SOUTH"
+          : "Standard";
+    let fieldMapping = topcon
       ? "Name → ID · B → latitude · L → longitude · 84H → WGS84 height"
       : prepared
         ? "ID · Latitude / Longitude · Height → WGS84 ellipsoidal height"
@@ -511,18 +502,115 @@
         );
       columns[key] = indices[0];
     }
+    if (south)
+      fieldMapping = `${headers[columns.name]} → ID · ${headers[columns.lat]} / ${headers[columns.long]} → latitude / longitude · ${headers[columns.elevation]} → WGS84 ellipsoidal height`;
+    return { topcon, prepared, south, profile, fieldMapping, columns };
+  }
+
+  function hasImportHeader(text, gridOrder) {
+    const first = text.split(/\r\n|\n|\r/).find((line) => line.trim());
+    if (!first || text.includes("\0")) return false;
+    try {
+      if (isGridText(first)) {
+        const headers = gridRecords(first)[0].cells.map(normalize);
+        return Object.values(GRID_ALIASES).every(
+          (aliases) => headers.filter((name) => aliases.includes(name)).length === 1,
+        );
+      }
+      const delimiter = [",", "\t", ";"].sort(
+        (a, b) => first.split(b).length - first.split(a).length,
+      )[0];
+      resolveExportHeader(parseDelimited(first, delimiter)[0].cells.map(normalize));
+      return true;
+    } catch {
+      // Only the paste-grid file drop permits headerless coordinates.
+      if (gridOrder) {
+        try {
+          return parseGridText(first, { order: gridOrder }).issues.length === 0;
+        } catch {}
+      }
+      return false;
+    }
+  }
+
+  function decodeText(input, { gridOrder = null } = {}) {
+    const bytes = ArrayBuffer.isView(input)
+      ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+      : new Uint8Array(input);
+    const bom =
+      bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+        ? "utf-8"
+        : bytes[0] === 0xff && bytes[1] === 0xfe
+          ? "utf-16le"
+          : bytes[0] === 0xfe && bytes[1] === 0xff
+            ? "utf-16be"
+            : null;
+    const decode = (encoding) =>
+      new TextDecoder(encoding, { fatal: true, ignoreBOM: false }).decode(bytes);
+    // An explicit BOM is authoritative. Never reinterpret malformed Unicode
+    // as legacy text; TextDecoder removes the leading BOM itself.
+    if (bom) {
+      try {
+        return decode(bom);
+      } catch {
+        throw new Error(`Could not read ${bom} text: the file contains invalid or incomplete bytes.`);
+      }
+    }
+    let utf8;
+    for (const encoding of ["utf-8", "utf-16le", "utf-16be", "gb18030", "big5"]) {
+      let text;
+      try {
+        text = decode(encoding);
+      } catch {
+        continue;
+      }
+      if (encoding === "utf-8") utf8 = text;
+      // Byte validity alone is insufficient: GBK bytes can also be valid Big5.
+      // Check only the schema so malformed rows still reach normal reporting.
+      if (hasImportHeader(text, gridOrder)) return text;
+    }
+    // Preserve existing parser diagnostics for ordinary UTF-8 (empty files,
+    // missing/ambiguous headings, broken quotes), without accepting legacy noise.
+    if (utf8 !== undefined && !utf8.includes("\0")) return utf8;
+    throw new Error(
+      "Could not read the text encoding with a recognized GNSS or grid header. Supported encodings: UTF-8, UTF-16 LE/BE, GB18030 (GBK) and Big5. Check the file's headings and encoding.",
+    );
+  }
+
+  function parseExport(
+    input,
+    source = "export.txt",
+    { angleFormat = "auto" } = {},
+  ) {
+    if (!ANGLE_FORMATS.includes(angleFormat))
+      throw new Error("Unknown coordinate format.");
+    const text = input.replace(/^\uFEFF/, "");
+    if (!text.trim()) throw new Error("This file is empty.");
+    const header = text.split(/\r\n|\n|\r/).find((line) => line.trim()) || "";
+    const delimiter = [",", "\t", ";"].sort(
+      (a, b) => header.split(b).length - header.split(a).length,
+    )[0];
+    const records = parseDelimited(text, delimiter);
+    if (!records.length) throw new Error("This file is empty.");
+    const headers = records[0].cells.map(normalize);
+    const { topcon, prepared, south, profile, fieldMapping, columns } =
+      resolveExportHeader(headers);
     const points = [],
       issues = [],
       formatCounts = { decimal: 0, dms: 0, packed: 0, mixed: 0 };
     const dateIndex = headers.indexOf("date"),
       timeIndex = headers.indexOf("time"),
-      startTimeIndex = topcon ? headers.indexOf("starttime") : -1;
+      startTimeIndex = topcon
+        ? headers.indexOf("starttime")
+        : south
+          ? headers.findIndex((name) => ["本地时间", "本地時間", "采集时间", "採集時間", "测量时间", "測量時間"].includes(name))
+          : -1;
     for (const record of records.slice(1)) {
       const point = { source, line: record.line };
       for (const [key, index] of Object.entries(columns))
         point[key] = (record.cells[index] ?? "").trim();
       Object.assign(point, pointIdentity(point.name));
-      if (topcon || prepared) point.sourceFormat = profile;
+      if (topcon || prepared || south) point.sourceFormat = profile;
       if (startTimeIndex !== -1) {
         const original = (record.cells[startTimeIndex] || "").trim();
         const timestamp = original.match(
@@ -618,9 +706,9 @@
   }
 
   const GRID_ALIASES = {
-    name: ["name", "pointname", "id", "pointid", "uniquepointid"],
-    northing: ["n", "northing", "hkn", "northing(m)"],
-    easting: ["e", "easting", "hke", "easting(m)"],
+    name: [...ALIASES.name, "uniquepointid"],
+    northing: ["n", "northing", "hkn", "northing(m)", "北坐标", "北坐標"],
+    easting: ["e", "easting", "hke", "easting(m)", "东坐标", "東坐標"],
     z: [
       "z",
       "mpd",
@@ -632,6 +720,7 @@
       "heightmpd",
       "z(mpd)",
       "mpd(m)",
+      "高程",
     ],
   };
 
@@ -1217,6 +1306,7 @@
     surveySheetCsv,
     parseAngle,
     parseDelimited,
+    decodeText,
     parseExport,
     parseGridText,
     isGridText,

@@ -9,3 +9,4 @@
 *.cmd text eol=crlf
 *.png binary
 *.zip binary
+tests/fixtures/south-s20/*.txt -text

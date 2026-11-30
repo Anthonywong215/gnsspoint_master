@@ -493,22 +493,8 @@
     body.append(fragment);
   }
 
-  async function decodeFile(file) {
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    const encoding =
-      bytes[0] === 0xff && bytes[1] === 0xfe
-        ? "utf-16le"
-        : bytes[0] === 0xfe && bytes[1] === 0xff
-          ? "utf-16be"
-          : "utf-8";
-    try {
-      return new TextDecoder(encoding, { fatal: true }).decode(buffer);
-    } catch {
-      throw new Error(
-        "Could not read the text encoding. Save this file as UTF-8 or UTF-16 with a byte-order mark.",
-      );
-    }
+  async function decodeFile(file, options) {
+    return C.decodeText(await file.arrayBuffer(), options);
   }
   async function importFiles(fileList) {
     if (state.importing || state.converting || !fileList.length) return;
@@ -768,7 +754,9 @@
         // Lock other imports while decoding a dropped file.
         state.importing = true;
         render();
-        $("grid-input").value = await decodeFile(files[0]);
+        $("grid-input").value = await decodeFile(files[0], {
+          gridOrder: $("grid-column-order").value,
+        });
       } else {
         const input = $("grid-input");
         input.setRangeText(
