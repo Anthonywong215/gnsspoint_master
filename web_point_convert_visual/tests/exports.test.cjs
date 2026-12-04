@@ -34,9 +34,9 @@ test("government/prepared CSV serializes exactly eight decimal places, including
     '\uFEFFID,Latitude,Longitude,Height\r\n' +
       'SHORT.1,22.30000000,114.00000000,23.1280001\r\n' +
       'EXACT.1,22.32224000,114.14118000,0.000\r\n' +
-      'UP.1,22.32224124,114.14118124,-1.2300\r\n' +
+      'UP.1,22.32224123,114.14118123,-1.2300\r\n' +
       'DOWN.1,22.32224123,114.14118123,10\r\n' +
-      'EDGE.1,22.57000000,114.48000000,100\r\n' +
+      'EDGE.1,22.56999999,114.47999999,100\r\n' +
       'NUMERIC.1,22.25000000,114.12500000,3.5\r\n' +
       '"P, ""quoted"".1",22.32000000,114.14000000,1\r\n' +
       "'=FORMULA.1,22.32000000,114.14000000,2\r\n",
@@ -45,8 +45,8 @@ test("government/prepared CSV serializes exactly eight decimal places, including
   assert.equal(JSON.stringify(input), original);
 });
 
-test("decimal, separated DMS and packed DMS paths retain full precision until CSV serialization", () => {
-  // This latitude rounds the wrong way at eight places if first rounded to twelve.
+test("decimal, separated DMS and packed DMS standardize before requests and serialization", () => {
+  // Source forms near the old rounding boundary must converge immediately.
   const latitude = 22 + 19 / 60 + 20.0640179999 / 3600;
   const longitude = 114 + 8 / 60 + 28.2480179999 / 3600;
   const variants = [
@@ -62,19 +62,21 @@ test("decimal, separated DMS and packed DMS paths retain full precision until CS
     );
     assert.deepEqual(parsed.issues, []);
     const point = parsed.points[0];
-    assert.equal(point.lat, String(latitude), angleFormat);
-    assert.equal(point.long, String(longitude), angleFormat);
+    assert.equal(point.lat, "22.32224000", angleFormat);
+    assert.equal(point.long, "114.14118000", angleFormat);
+    assert.equal(point.inputAngles.latitude, lat);
+    assert.equal(point.inputAngles.longitude, long);
     const before = JSON.stringify(point);
     const url = C.buildUrl(point);
     const params = new URL(url).searchParams;
-    assert.equal(params.get("lat"), String(latitude));
-    assert.equal(params.get("long"), String(longitude));
+    assert.equal(params.get("lat"), "22.32224000");
+    assert.equal(params.get("long"), "114.14118000");
     assert.equal(params.get("h"), "23.1280001");
     const csv = C.preparedCsv([point]);
     assert.equal(csv, "\uFEFFID,Latitude,Longitude,Height\r\nP.1,22.32224000,114.14118000,23.1280001\r\n");
     assert.equal(JSON.stringify(point), before);
     assert.equal(C.buildUrl(point), url);
-    assert.equal(JSON.parse(C.resultsJson([point]))[0].latitude, latitude);
+    assert.equal(JSON.parse(C.resultsJson([point]))[0].latitude, 22.32224);
     const reimported = C.parseExport(csv);
     assert.deepEqual(reimported.issues, []);
     assert.equal(reimported.points[0].lat, "22.32224000");

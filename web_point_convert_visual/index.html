@@ -116,7 +116,10 @@
                 Auto treats plain numbers as decimal degrees. For
                 <code>22.191234</code> meaning <code>22°19′12.34″</code>, select
                 <strong>Packed DMS</strong>. DMS is normalized to decimal
-                degrees before conversion. This choice applies to the next
+                degrees, then every observation is truncated toward zero to
+                exactly 8 decimal places before calculation or conversion.
+                Direct requests and Prepared CSV/TXT use these same values;
+                originals are retained only in audit downloads. This choice applies to the next
                 import; clear and reimport to change existing points.
               </p>
             </div>

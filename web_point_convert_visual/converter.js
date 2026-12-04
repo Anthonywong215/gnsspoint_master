@@ -40,6 +40,60 @@
       .replace(/[\s_.-]/g, "");
   const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
   const ANGLE_FORMATS = ["auto", "decimal", "dms", "packed"];
+  const ANGLE_SCALE = 100000000n;
+  const PRECISION_POLICY = "decimal-truncate-toward-zero-8dp-v1";
+
+  // Parse decimal text as a rational before any floating-point arithmetic.
+  // Bounds prevent malformed input from allocating unbounded BigInts.
+  function decimalFraction(input) {
+    const text = String(input ?? "").trim();
+    if (!NUMBER.test(text)) throw new Error("Expected a finite decimal number.");
+    const [mantissa, exponent = "0"] = text.toLowerCase().split("e");
+    const power = Number(exponent);
+    if (text.length > 4096 || !Number.isSafeInteger(power) || Math.abs(power) > 10000)
+      throw new Error("Decimal number exceeds supported input precision (4096 characters, exponent ±10000).");
+    const unsigned = mantissa.replace(/^[+-]/, "");
+    const [whole, fraction = ""] = unsigned.split(".");
+    const digits = BigInt((whole || "0") + fraction);
+    const shift = power - fraction.length;
+    return {
+      numerator: (mantissa.startsWith("-") ? -digits : digits) * (shift > 0 ? 10n ** BigInt(shift) : 1n),
+      denominator: shift < 0 ? 10n ** BigInt(-shift) : 1n,
+    };
+  }
+
+  function formatAngleUnits(units) {
+    const negative = units < 0n;
+    const digits = String(negative ? -units : units).padStart(9, "0");
+    // Canonical zero has no minus sign; BigInt division truncates toward zero.
+    return `${negative ? "-" : ""}${digits.slice(0, -8)}.${digits.slice(-8)}`;
+  }
+
+  function truncateAngle(input) {
+    const { numerator, denominator } = decimalFraction(input);
+    return formatAngleUnits(numerator * ANGLE_SCALE / denominator);
+  }
+
+  function canonicalCoordinates(point) {
+    if (point.mapOnly || point.gridInput)
+      throw new Error("Existing projected coordinates are map-only; use the original N/E/Z instead of transforming them again.");
+    return {
+      lat: parseAngle(point.lat, "lat").value,
+      long: parseAngle(point.long, "long").value,
+    };
+  }
+
+  // For callers that explicitly average geographic angles: standardize every
+  // observation first, average exact integer units, then truncate the mean once.
+  // The app's existing CAD workflow averages transformed grid coordinates.
+  function meanAngle(values, axis) {
+    if (!values.length) throw new Error("At least one angle is required for a mean.");
+    const sum = values.reduce((total, value) => {
+      const angle = decimalFraction(parseAngle(value, axis).value);
+      return total + angle.numerator * ANGLE_SCALE / angle.denominator;
+    }, 0n);
+    return formatAngleUnits(sum / BigInt(values.length));
+  }
 
   function parseCollectionTimestamp(date, time) {
     const day = String(date || "")
@@ -256,6 +310,7 @@
   }
 
   function parseAngle(input, axis, format = "auto") {
+    if (!["lat", "long"].includes(axis)) throw new Error("Angle axis must be lat or long.");
     const label = axis === "lat" ? "Latitude" : "Longitude";
     if (!ANGLE_FORMATS.includes(format))
       throw new Error(
@@ -268,6 +323,7 @@
       throw new Error(
         `${label} must be a number or a complete DMS angle; the field is empty.`,
       );
+    if (text.length > 4096) throw new Error(`${label} exceeds supported input precision (4096 characters).`);
     const prefix = text.match(/^([NSEW])\s*/i);
     if (prefix) text = text.slice(prefix[0].length).trim();
     const suffix = text.match(/\s*([NSEW])$/i);
@@ -311,50 +367,45 @@
       ];
       detected = "packed";
     }
-    let value;
+    let numerator, denominator;
     if (parts) {
       if (format === "decimal")
         throw new Error(
           `${label} contains DMS, but Decimal degrees is selected. Choose Auto or DMS and import again.`,
         );
-      const degrees = Math.abs(Number(parts[1])),
-        minutes = Number(parts[2]),
-        seconds = Number(parts[3]);
-      if (minutes >= 60 || seconds >= 60)
+      const degrees = BigInt(parts[1].replace(/^[+-]/, "")),
+        minutes = BigInt(parts[2]),
+        seconds = decimalFraction(parts[3]);
+      if (minutes >= 60n || seconds.numerator >= 60n * seconds.denominator)
         throw new Error(
           `${label} DMS minutes and seconds must each be less than 60.`,
         );
-      value = degrees + minutes / 60 + seconds / 3600;
-      if (parts[1].startsWith("-")) value = -value;
+      numerator = (degrees * 3600n + minutes * 60n) * seconds.denominator + seconds.numerator;
+      denominator = seconds.denominator * 3600n;
+      if (parts[1].startsWith("-")) numerator = -numerator;
       detected = detected || "dms";
     } else if (
       format !== "dms" &&
-      NUMBER.test(decimal) &&
-      Number.isFinite(Number(decimal))
+      NUMBER.test(decimal)
     ) {
-      value = Number(decimal);
+      ({ numerator, denominator } = decimalFraction(decimal));
       detected = "decimal";
     } else {
       throw new Error(
         `${label} must be ${format === "dms" ? "complete DMS" : "a number in decimal degrees or complete DMS"} (for example 22.32224 or 22°19′20.064″). Two-part degrees/minutes and compact DDMMSS are not accepted.`,
       );
     }
-    if (hemisphere)
-      value = Math.abs(value) * (/^[SW]$/.test(hemisphere) ? -1 : 1);
+    if (hemisphere) {
+      numerator = numerator < 0n ? -numerator : numerator;
+      if (/^[SW]$/.test(hemisphere)) numerator = -numerator;
+    }
     const limit = axis === "lat" ? 90 : 180;
-    if (!Number.isFinite(value) || Math.abs(value) > limit)
+    if ((numerator < 0n ? -numerator : numerator) > BigInt(limit) * denominator)
       throw new Error(
         `${label} exceeds ${limit}°. Check the angle format and whether latitude and longitude are swapped.`,
       );
-    // Keep source decimals and full DMS arithmetic precision until export formatting.
-    const normalized =
-      detected === "decimal"
-        ? /^[SW]$/.test(hemisphere)
-          ? `-${decimal.replace(/^[+-]/, "")}`
-          : decimal
-        : String(value);
     return {
-      value: normalized,
+      value: formatAngleUnits(numerator * ANGLE_SCALE / denominator),
       format: detected,
       original: String(input).trim(),
     };
@@ -606,7 +657,16 @@
           ? headers.findIndex((name) => ["本地时间", "本地時間", "采集时间", "採集時間", "测量时间", "測量時間"].includes(name))
           : -1;
     for (const record of records.slice(1)) {
-      const point = { source, line: record.line };
+      const point = {
+        source, line: record.line,
+        // Keep all decoded original fields, including projected coordinates and
+        // receiver metadata, independently of standardized working coordinates.
+        rawObservation: {
+          headers: [...records[0].cells],
+          cells: [...record.cells],
+        },
+        precisionPolicy: PRECISION_POLICY,
+      };
       for (const [key, index] of Object.entries(columns))
         point[key] = (record.cells[index] ?? "").trim();
       Object.assign(point, pointIdentity(point.name));
@@ -654,6 +714,7 @@
           line: record.line,
           name: point.name,
           message: problem,
+          rawObservation: point.rawObservation,
         });
       else {
         points.push(point);
@@ -676,13 +737,14 @@
   }
 
   function buildUrl(point) {
-    const problem = validatePoint(point);
+    const coordinates = canonicalCoordinates(point);
+    const problem = validatePoint({ ...point, ...coordinates });
     if (problem) throw new Error(problem);
     const params = new URLSearchParams({
       inSys: "wgsgeog",
       outSys: "hkgrid",
-      lat: point.lat,
-      long: point.long,
+      lat: coordinates.lat,
+      long: coordinates.long,
       h: point.elevation,
       inUnit: "decDeg",
     });
@@ -1025,13 +1087,15 @@
   function preparedCsv(points) {
     return makeCsv(
       ["ID", "Latitude", "Longitude", "Height"],
-      // Format only the serialized fields; conversion requests retain full precision.
-      points.map((p) => [
-        safeName(p.name),
-        Number(p.lat).toFixed(8),
-        Number(p.long).toFixed(8),
-        p.elevation,
-      ]),
+      points.map((p) => {
+        const coordinates = canonicalCoordinates(p);
+        return [
+          safeName(p.name),
+          coordinates.lat,
+          coordinates.long,
+          p.elevation,
+        ];
+      }),
     );
   }
   function measurementsCsv(points, order = "EN") {
@@ -1060,6 +1124,8 @@
         "Original collection timestamp",
         "Excluded from mean",
         "Exclusion reason",
+        "Precision policy",
+        "Original observation JSON",
       ],
       points.map((p) => [
         safeName(p.name),
@@ -1069,8 +1135,8 @@
         p.recordId || "",
         safeName(p.source || ""),
         p.line || "",
-        p.lat,
-        p.long,
+        canonicalCoordinates(p).lat,
+        canonicalCoordinates(p).long,
         p.elevation,
         p.inputAngles?.latitude ?? p.lat,
         p.inputAngles?.longitude ?? p.long,
@@ -1084,6 +1150,8 @@
         safeName(p.collectedAt?.original || ""),
         p.excludedFromMean === true ? "yes" : "no",
         p.exclusionReason || "",
+        p.precisionPolicy || PRECISION_POLICY,
+        p.rawObservation ? JSON.stringify(p.rawObservation) : "",
       ]),
     );
   }
@@ -1279,8 +1347,11 @@
         sourceFile: p.source,
         sourceFormat: p.sourceFormat || "Standard",
         sourceLine: p.line,
-        latitude: Number(p.lat),
-        longitude: Number(p.long),
+        latitude: Number(canonicalCoordinates(p).lat),
+        longitude: Number(canonicalCoordinates(p).long),
+        canonicalCoordinates: canonicalCoordinates(p),
+        precisionPolicy: p.precisionPolicy || PRECISION_POLICY,
+        rawObservation: p.rawObservation,
         elevation: Number(p.elevation),
         inputAngles: p.inputAngles,
         collectedAt: p.collectedAt,
@@ -1300,6 +1371,10 @@
     ENDPOINT,
     EXAMPLE,
     EXPECTED,
+    PRECISION_POLICY,
+    truncateAngle,
+    canonicalCoordinates,
+    meanAngle,
     parseCollectionTimestamp,
     collectionSequence,
     outputKeys,

@@ -1090,10 +1090,10 @@
       points.map((p) => {
         const coordinates = canonicalCoordinates(p);
         return [
-        safeName(p.name),
-        coordinates.lat,
-        coordinates.long,
-        p.elevation,
+          safeName(p.name),
+          coordinates.lat,
+          coordinates.long,
+          p.elevation,
         ];
       }),
     );

@@ -16,13 +16,15 @@ test("Topcon maps B/L/84H precisely and ignores Elevation and projected E/N/Z", 
   assert.deepEqual(result.issues, []);
   assert.equal(result.points.length, 4);
   const point = result.points[0];
-  assert.equal(point.lat, "22.322240000000");
-  assert.equal(point.long, "114.141180000000");
+  assert.equal(point.lat, "22.32224000");
+  assert.equal(point.long, "114.14118000");
+  assert.equal(point.inputAngles.latitude, "22.322240000000");
+  assert.equal(point.inputAngles.longitude, "114.141180000000");
   assert.equal(point.elevation, "23.128");
   assert.equal(point.sourceFormat, "Topcon");
   const params = new URL(C.buildUrl(point)).searchParams;
-  assert.equal(params.get("lat"), "22.322240000000");
-  assert.equal(params.get("long"), "114.141180000000");
+  assert.equal(params.get("lat"), "22.32224000");
+  assert.equal(params.get("long"), "114.14118000");
   assert.equal(params.get("h"), "23.128");
   assert.deepEqual(C.coordinateBounds(result.points), {
     south: 22.32223999,

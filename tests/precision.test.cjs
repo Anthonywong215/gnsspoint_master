@@ -1,6 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const C = require("../converter.js");
 
 test("decimal truncation handles signs, ties, binary boundaries, exponents and canonical zero", () => {
@@ -69,7 +71,7 @@ test("geographic means average standardized observations exactly before truncati
   assert.equal(C.meanAngle(["-0.000000019", "0.000000009"], "lat"), "0.00000000");
   assert.throws(() => C.meanAngle([], "lat"), /At least one/);
   const mean = {
-    name: "MEAN", lat: C.meanAngle(raw, "lat"),
+    name: "MEAN", lat: C.meanAngle(["22.300000009", "22.300000019"], "lat"),
     long: C.meanAngle(["114.000000019", "114.000000029"], "long"), elevation: "1.2300",
   };
   const params = new URL(C.buildUrl(mean)).searchParams;
@@ -112,8 +114,9 @@ test("raw precision is audit-only and never influences requests, means, QC or ma
   assert.equal(C.buildUrl(imported), url);
 });
 
-test("both runnable copies implement the same precision contract", () => {
-  const secondary = require("../web_point_convert_visual/converter.js");
+const secondaryPath = path.join(__dirname, "../web_point_convert_visual/converter.js");
+test("both runnable copies implement the same precision contract", { skip: !fs.existsSync(secondaryPath) }, () => {
+  const secondary = require(secondaryPath);
   const row = "ID,Latitude,Longitude,Height\nP.1,22.322241239999,114.141181239999,1.2300";
   assert.deepEqual(secondary.parseExport(row), C.parseExport(row));
   assert.equal(secondary.buildUrl(secondary.parseExport(row).points[0]), C.buildUrl(C.parseExport(row).points[0]));

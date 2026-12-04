@@ -70,6 +70,14 @@
   function newMeasurement(point) {
     return {
       ...point,
+      ...C.canonicalCoordinates(point),
+      precisionPolicy: C.PRECISION_POLICY,
+      inputAngles: point.inputAngles || {
+        latitude: String(point.lat),
+        longitude: String(point.long),
+        latitudeFormat: "decimal",
+        longitudeFormat: "decimal",
+      },
       ...C.pointIdentity(point.name),
       recordId: crypto.randomUUID(),
       status: "ready",
