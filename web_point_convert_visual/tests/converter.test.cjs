@@ -178,7 +178,7 @@ test("DMS TXT imports and RFC quoted CSV both work, with originals retained in d
     new URL(C.buildUrl(result.points[0])).searchParams.get("inUnit"),
     "decDeg",
   );
-  assert.match(C.preparedCsv(result.points), /P1,22.32224,114.14118,23.128/);
+  assert.match(C.preparedCsv(result.points), /P1,22.32224000,114.14118000,23.128/);
   assert.equal(
     JSON.parse(C.resultsJson(result.points))[0].inputAngles.latitudeFormat,
     "dms",
@@ -304,7 +304,7 @@ test("downloads retain point identity, source precision, failures and 3-decimal 
   const prepared = C.preparedCsv([done]);
   assert.match(prepared, /^\uFEFFID,Latitude,Longitude,Height\r\n/);
   assert.match(prepared, /"'=SUM\(1,2\)"/);
-  assert.match(prepared, /22.32224,114.14118,23.128/);
+  assert.match(prepared, /22.32224000,114.14118000,23.128/);
   const reimported = C.parseExport(prepared);
   assert.deepEqual(reimported.issues, []);
   assert.equal(reimported.points[0].elevation, "23.128");
@@ -329,7 +329,7 @@ test("collection date and time are retained without changing coordinate preparat
   });
   assert.match(
     C.preparedCsv(parsed.points),
-    /P1,22.32224,114.14118,23.128\r\n$/,
+    /P1,22.32224000,114.14118000,23.128\r\n$/,
   );
   assert.equal(
     new URL(C.buildUrl(parsed.points[0])).searchParams.has("date"),

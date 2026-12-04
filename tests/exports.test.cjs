@@ -17,6 +17,101 @@ function points() {
 const rows = (csv) =>
   C.parseDelimited(csv.replace(/^\uFEFF/, ""), ",").map((row) => row.cells);
 
+test("government/prepared CSV serializes exactly eight decimal places, including trailing zeros", () => {
+  const input = [
+    { name: "SHORT.1", lat: "22.3", long: "114", elevation: "23.1280001" },
+    { name: "EXACT.1", lat: "22.32224000", long: "114.14118000", elevation: "0.000" },
+    { name: "UP.1", lat: "22.322241236789", long: "114.141181236789", elevation: "-1.2300" },
+    { name: "DOWN.1", lat: "22.322241234321", long: "114.141181234321", elevation: "10" },
+    { name: "EDGE.1", lat: "22.569999999", long: "114.479999999", elevation: "100" },
+    { name: "NUMERIC.1", lat: 22.25, long: 114.125, elevation: 3.5 },
+    { name: 'P, "quoted".1', lat: "22.32", long: "114.14", elevation: "1" },
+    { name: "=FORMULA.1", lat: "22.32", long: "114.14", elevation: "2" },
+  ];
+  const original = JSON.stringify(input);
+  assert.equal(
+    C.preparedCsv(input),
+    '\uFEFFID,Latitude,Longitude,Height\r\n' +
+      'SHORT.1,22.30000000,114.00000000,23.1280001\r\n' +
+      'EXACT.1,22.32224000,114.14118000,0.000\r\n' +
+      'UP.1,22.32224124,114.14118124,-1.2300\r\n' +
+      'DOWN.1,22.32224123,114.14118123,10\r\n' +
+      'EDGE.1,22.57000000,114.48000000,100\r\n' +
+      'NUMERIC.1,22.25000000,114.12500000,3.5\r\n' +
+      '"P, ""quoted"".1",22.32000000,114.14000000,1\r\n' +
+      "'=FORMULA.1,22.32000000,114.14000000,2\r\n",
+  );
+  assert.equal(C.preparedCsv([]), "\uFEFFID,Latitude,Longitude,Height\r\n");
+  assert.equal(JSON.stringify(input), original);
+});
+
+test("decimal, separated DMS and packed DMS paths retain full precision until CSV serialization", () => {
+  // This latitude rounds the wrong way at eight places if first rounded to twelve.
+  const latitude = 22 + 19 / 60 + 20.0640179999 / 3600;
+  const longitude = 114 + 8 / 60 + 28.2480179999 / 3600;
+  const variants = [
+    [`${latitude}`, `${longitude}`, "decimal"],
+    ["22 19 20.0640179999", "114 8 28.2480179999", "dms"],
+    ["22.19200640179999", "114.08282480179999", "packed"],
+  ];
+  for (const [lat, long, angleFormat] of variants) {
+    const parsed = C.parseExport(
+      `Point name,Latitude,Longitude,Elevation\nP.1,${lat},${long},23.1280001`,
+      "precision.txt",
+      { angleFormat },
+    );
+    assert.deepEqual(parsed.issues, []);
+    const point = parsed.points[0];
+    assert.equal(point.lat, String(latitude), angleFormat);
+    assert.equal(point.long, String(longitude), angleFormat);
+    const before = JSON.stringify(point);
+    const url = C.buildUrl(point);
+    const params = new URL(url).searchParams;
+    assert.equal(params.get("lat"), String(latitude));
+    assert.equal(params.get("long"), String(longitude));
+    assert.equal(params.get("h"), "23.1280001");
+    const csv = C.preparedCsv([point]);
+    assert.equal(csv, "\uFEFFID,Latitude,Longitude,Height\r\nP.1,22.32224000,114.14118000,23.1280001\r\n");
+    assert.equal(JSON.stringify(point), before);
+    assert.equal(C.buildUrl(point), url);
+    assert.equal(JSON.parse(C.resultsJson([point]))[0].latitude, latitude);
+    const reimported = C.parseExport(csv);
+    assert.deepEqual(reimported.issues, []);
+    assert.equal(reimported.points[0].lat, "22.32224000");
+    assert.equal(reimported.points[0].long, "114.14118000");
+    assert.equal(reimported.points[0].elevation, "23.1280001");
+  }
+});
+
+test("prepared export does not change conversion requests, response precision, HK1980 order or topo rows", async () => {
+  const input = [
+    { ...C.EXAMPLE, name: "P.1", lat: "22.32224123456789", long: "114.14118123456789" },
+    { ...C.EXAMPLE, name: "P.1", source: "second.txt", excludedFromMean: true },
+    { ...C.EXAMPLE, name: "FAILED.1", status: "error", error: "Network failure" },
+  ];
+  const response = { hkN: 820358.910123456, hkE: 832590.508987654, hkpd: 26.009123456 };
+  const requested = [];
+  const fetchImpl = async (url) => {
+    requested.push(url);
+    return { ok: true, json: async () => ({ ...response }) };
+  };
+  const originalUrl = C.buildUrl(input[0]);
+  const before = await C.requestConversion(input[0], { fetchImpl });
+  assert.match(C.preparedCsv(input), /P.1,22.32224123,114.14118123,23.128/);
+  const after = await C.requestConversion(input[0], { fetchImpl });
+  assert.deepEqual(requested, [originalUrl, originalUrl]);
+  assert.deepEqual(before, response);
+  assert.deepEqual(after, response);
+  input[0].result = after;
+  input[1].result = { hkN: 820000, hkE: 830000, hkpd: 10 };
+  assert.equal(C.meanCoordinates(input)[0].hkN, response.hkN);
+  assert.equal(C.resultsCsv(input, "EN"), "\uFEFFID,Easting,Northing,mPD\r\nP,832590.509,820358.910,26.009\r\n");
+  assert.equal(C.resultsCsv(input, "NE"), "\uFEFFID,Northing,Easting,mPD\r\nP,820358.910,832590.509,26.009\r\n");
+  assert.equal(C.coordinateText(input), "P,832590.509,820358.910,26.009\r\n");
+  // Topo keeps duplicate/excluded observations and skips failed conversions.
+  assert.equal(C.topoCsv(input), "\uFEFFPoint name,hkN,hkE,hkpd\r\nP.1,820358.910,832590.509,26.009\r\nP.1,820000.000,830000.000,10.000\r\n");
+});
+
 test("spreadsheet layout matches ten columns and puts retained statistics in its first five data rows", () => {
   const input = points(),
     original = JSON.stringify(input),

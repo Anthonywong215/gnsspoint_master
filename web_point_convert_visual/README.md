@@ -53,7 +53,7 @@ If the map library is missing, no OSM tile requests can start. Run `npm test` to
 | Measurements CSV | Every accepted reading, original/group/record IDs, source file/row, time, individual results/errors, exclusion flags and reasons.             |
 | Point stats CSV  | All-reading statistics plus retained counts, mean and sample SD per unique point; includes partial conversion counts.                       |
 | JSON             | Individual measurements, coordinates, provenance and exclusion flags/reasons, including excluded readings.                                 |
-| Prepared CSV     | Exactly `ID,Latitude,Longitude,Height`; original measurement names, normalized WGS84 decimal degrees and ellipsoidal height in metres.       |
+| Prepared CSV     | Exactly `ID,Latitude,Longitude,Height`; original measurement names, WGS84 latitude/longitude to eight decimal places and ellipsoidal height in metres. |
 | Prepared TXT     | The same four prepared fields and header, comma-separated, without a BOM.                                                                  |
 | Spreadsheet layout CSV | Selected point's N/E/mPD readings, first-five-row statistics, remarks and original measurement names in ten columns.        |
 
@@ -89,7 +89,7 @@ The original import name is preserved without its extension. For `20261106_Topco
 
 Multiple source names are combined for a combined export; very long names are shortened. The reference example uses `manual_example`. The page displays the file names beside the output controls, and download button tooltips show their names.
 
-Prepared CSV uses `ID,Latitude,Longitude,Height` for upload to the [LandsD coordinate converter](https://www.geodetic.gov.hk/en/services/tform/tform.aspx), linked beside its download button. Height contains the original WGS84 ellipsoidal height, with full source precision retained. This four-column format can also be reimported here.
+Prepared CSV uses `ID,Latitude,Longitude,Height` for upload to the [LandsD coordinate converter](https://www.geodetic.gov.hk/en/services/tform/tform.aspx), linked beside its download button. Latitude and longitude are formatted to exactly eight decimal places, including trailing zeros (for example `22.32224000,114.14118000`), only when creating the CSV/TXT. Imported decimals, DMS normalization and direct LandsD conversion requests retain full internal precision. Height contains the original WGS84 ellipsoidal height, with full source precision retained. This four-column format can also be reimported here; reimporting uses the eight-decimal coordinates in the file.
 
 ## Features
 

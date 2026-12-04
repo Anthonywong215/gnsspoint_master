@@ -346,13 +346,13 @@
       throw new Error(
         `${label} exceeds ${limit}°. Check the angle format and whether latitude and longitude are swapped.`,
       );
-    // Keep decimal source precision; round DMS arithmetic only beyond survey precision.
+    // Keep source decimals and full DMS arithmetic precision until export formatting.
     const normalized =
       detected === "decimal"
         ? /^[SW]$/.test(hemisphere)
           ? `-${decimal.replace(/^[+-]/, "")}`
           : decimal
-        : String(Number(value.toFixed(12)));
+        : String(value);
     return {
       value: normalized,
       format: detected,
@@ -1025,7 +1025,13 @@
   function preparedCsv(points) {
     return makeCsv(
       ["ID", "Latitude", "Longitude", "Height"],
-      points.map((p) => [safeName(p.name), p.lat, p.long, p.elevation]),
+      // Format only the serialized fields; conversion requests retain full precision.
+      points.map((p) => [
+        safeName(p.name),
+        Number(p.lat).toFixed(8),
+        Number(p.long).toFixed(8),
+        p.elevation,
+      ]),
     );
   }
   function measurementsCsv(points, order = "EN") {

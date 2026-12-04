@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Format Prepared CSV (government import) and Prepared TXT latitude/longitude to exactly eight decimal places, including trailing zeros, only at serialization. Remove premature DMS rounding; preserve source height, full-precision conversion requests, HK1980/HKPD output formatting and topo behavior. Add raw CSV, conversion precision and export regression checks.
 - Fix Chinese SOUTH S20 TXT import: strictly decode UTF-8, UTF-16 LE/BE, GB18030/GBK and Big5 with BOM handling and validated fallback headings. Map simplified/traditional Chinese receiver headings to ellipsoidal height, retain local collection times and all observations, and verify both original 20261130 files (52 rows each).
 - Add a ten-column spreadsheet layout CSV for the selected point, with retained statistics in the first five data rows and excluded observations marked in remarks. Name exports from the original input filename with _reduced/_converted suffixes, and offer Prepared TXT.
 - Add per-point Data analysis and selection before MicroStation export: rank deviations, preselect removals for a retained-count target, review right-side checkboxes, and compare original/retained mean and sample SD. CAD exports use retained readings; detailed downloads preserve all records and exclusion reasons.
