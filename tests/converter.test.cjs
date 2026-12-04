@@ -5,10 +5,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const C = require("../converter.js");
 
-test("Example 3 uses the exact government parameters and preserves input precision", () => {
+test("Example 3 uses the government parameters and canonical input precision", () => {
   assert.equal(
     C.buildUrl(C.EXAMPLE),
-    "https://www.geodetic.gov.hk/transform/v2/?inSys=wgsgeog&outSys=hkgrid&lat=22.32224&long=114.14118&h=23.128&inUnit=decDeg",
+    "https://www.geodetic.gov.hk/transform/v2/?inSys=wgsgeog&outSys=hkgrid&lat=22.32224000&long=114.14118000&h=23.128&inUnit=decDeg",
   );
   const url = new URL(
     C.buildUrl({
@@ -38,6 +38,11 @@ test("named column extraction uses Elevation, never the separate Height", () => 
     elevation: "23.128",
     source: "survey.txt",
     line: 2,
+    precisionPolicy: "decimal-truncate-toward-zero-8dp-v1",
+    rawObservation: {
+      headers: ["Point name", "Northing", "Height", "Latitude", "Longitude", "Elevation"],
+      cells: ["TEST.1", "820000.000", "99.999", "22.32224000", "114.14118000", "23.128"],
+    },
     inputAngles: {
       latitude: "22.32224000",
       longitude: "114.14118000",
@@ -114,21 +119,21 @@ test("DMS symbols, whitespace, colons and hemisphere markers normalize to decima
   ]) {
     const angle = C.parseAngle(text, "lat");
     assert.equal(angle.format, "dms");
-    assert.equal(angle.value, "22.32224");
+    assert.equal(angle.value, "22.32224000");
     assert.equal(angle.original, text);
   }
-  assert.equal(C.parseAngle("114°8′28.248″ E", "long").value, "114.14118");
-  assert.equal(C.parseAngle("22.322240000° N", "lat").value, "22.322240000");
-  assert.equal(C.parseAngle("22 19 20.064 S", "lat").value, "-22.32224");
-  assert.equal(C.parseAngle("-22 19 20.064 S", "lat").value, "-22.32224");
+  assert.equal(C.parseAngle("114°8′28.248″ E", "long").value, "114.14118000");
+  assert.equal(C.parseAngle("22.322240000° N", "lat").value, "22.32224000");
+  assert.equal(C.parseAngle("22 19 20.064 S", "lat").value, "-22.32224000");
+  assert.equal(C.parseAngle("-22 19 20.064 S", "lat").value, "-22.32224000");
 });
 
 test("packed DMS requires an explicit choice rather than guessing plain decimals", () => {
-  assert.equal(C.parseAngle("22.1920064", "lat").value, "22.1920064");
-  assert.equal(C.parseAngle("22.1920064", "lat", "packed").value, "22.32224");
+  assert.equal(C.parseAngle("22.1920064", "lat").value, "22.19200640");
+  assert.equal(C.parseAngle("22.1920064", "lat", "packed").value, "22.32224000");
   assert.equal(
     C.parseAngle("114.0828248", "long", "packed").value,
-    "114.14118",
+    "114.14118000",
   );
   assert.throws(() => C.parseAngle("22.19", "lat", "packed"), /DD.MMSS/);
   assert.throws(
@@ -172,8 +177,8 @@ test("DMS TXT imports and RFC quoted CSV both work, with originals retained in d
     packed: 0,
     mixed: 0,
   });
-  assert.equal(result.points[0].lat, "22.32224");
-  assert.equal(result.points[0].long, "114.14118");
+  assert.equal(result.points[0].lat, "22.32224000");
+  assert.equal(result.points[0].long, "114.14118000");
   assert.equal(
     new URL(C.buildUrl(result.points[0])).searchParams.get("inUnit"),
     "decDeg",
@@ -190,13 +195,13 @@ test("DMS TXT imports and RFC quoted CSV both work, with originals retained in d
   const quoted = C.parseExport(
     header + 'P1,"22°19\'20.064""N","114°8\'28.248""E",23.128',
   );
-  assert.equal(quoted.points[0].lat, "22.32224");
+  assert.equal(quoted.points[0].lat, "22.32224000");
   const packed = C.parseExport(
     header + "P1,22.1920064,114.0828248,23.128",
     "packed.txt",
     { angleFormat: "packed" },
   );
-  assert.equal(packed.points[0].lat, "22.32224");
+  assert.equal(packed.points[0].lat, "22.32224000");
   assert.equal(packed.formatCounts.packed, 1);
 });
 
@@ -622,7 +627,7 @@ const originals = [
   path.resolve(__dirname, "../../../original gnss export"),
 ].find((directory) => fs.existsSync(directory));
 test(
-  "every supplied GNSS record matches its four named original columns",
+  "every supplied GNSS record retains raw fields and standardizes working coordinates",
   { skip: !originals },
   () => {
     const files = fs
@@ -659,11 +664,15 @@ test(
           ["long", topcon ? "L" : "Longitude"],
           ["elevation", topcon ? "84H" : "Elevation"],
         ])
-          assert.equal(
-            parsed.points[i][key],
-            cells[headers.indexOf(column)],
-            `${file}:${i + 2} ${column}`,
-          );
+          {
+            const original = cells[headers.indexOf(column)];
+            assert.equal(parsed.points[i].rawObservation.cells[headers.indexOf(column)], original);
+            // Independent string slicing oracle for these plain-decimal fixtures.
+            const [integer, fraction = ""] = original.split(".");
+            const expected = ["lat", "long"].includes(key)
+              ? `${integer}.${fraction.padEnd(8, "0").slice(0, 8)}` : original;
+            assert.equal(parsed.points[i][key], expected, `${file}:${i + 2} ${column}`);
+          }
       }
       total += parsed.points.length;
       console.log(`${file}: ${parsed.points.length} points verified`);

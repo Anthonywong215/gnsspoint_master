@@ -181,7 +181,8 @@ test("grid map lookup sends only horizontal coordinates and retains original Z i
   assert.equal(mapped.pointId, "P.1");
   assert.equal(mapped.elevation, undefined);
   assert.equal(mapped.mapOnly, true);
-  assert.throws(() => C.buildUrl(mapped), /Elevation/);
+  assert.throws(() => C.buildUrl(mapped), /projected coordinates are map-only/);
+  assert.throws(() => C.preparedCsv([mapped]), /projected coordinates are map-only/);
   assert.deepEqual(C.coordinateBounds([mapped, C.EXAMPLE]), {
     south: 22.32224,
     west: 114.14118,
