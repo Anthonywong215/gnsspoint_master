@@ -34,9 +34,9 @@ test("government/prepared CSV serializes exactly eight decimal places, including
     '\uFEFFID,Latitude,Longitude,Height\r\n' +
       'SHORT.1,22.30000000,114.00000000,23.1280001\r\n' +
       'EXACT.1,22.32224000,114.14118000,0.000\r\n' +
-      'UP.1,22.32224123,114.14118123,-1.2300\r\n' +
+      'UP.1,22.32224124,114.14118124,-1.2300\r\n' +
       'DOWN.1,22.32224123,114.14118123,10\r\n' +
-      'EDGE.1,22.56999999,114.47999999,100\r\n' +
+      'EDGE.1,22.57000000,114.48000000,100\r\n' +
       'NUMERIC.1,22.25000000,114.12500000,3.5\r\n' +
       '"P, ""quoted"".1",22.32000000,114.14000000,1\r\n' +
       "'=FORMULA.1,22.32000000,114.14000000,2\r\n",
@@ -46,7 +46,7 @@ test("government/prepared CSV serializes exactly eight decimal places, including
 });
 
 test("decimal, separated DMS and packed DMS standardize before requests and serialization", () => {
-  // Source forms near the old rounding boundary must converge immediately.
+  // Equivalent source angles just below an eight-place midpoint.
   const latitude = 22 + 19 / 60 + 20.0640179999 / 3600;
   const longitude = 114 + 8 / 60 + 28.2480179999 / 3600;
   const variants = [

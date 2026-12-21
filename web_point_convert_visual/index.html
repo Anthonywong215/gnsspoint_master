@@ -117,7 +117,8 @@
                 <code>22.191234</code> meaning <code>22°19′12.34″</code>, select
                 <strong>Packed DMS</strong>. DMS is normalized to decimal
                 degrees. Latitude, longitude and Topcon <strong>84H</strong>
-                are truncated toward zero to 8 decimal places at import.
+                are rounded to 8 decimal places at import, like Excel's
+                8-decimal display.
                 LandsD requests and Prepared CSV/TXT use these same values.
                 Original values stay in the audit downloads. Clear and
                 reimport to apply a different angle format.

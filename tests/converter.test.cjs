@@ -38,7 +38,7 @@ test("named column extraction uses Elevation, never the separate Height", () => 
     elevation: "23.128",
     source: "survey.txt",
     line: 2,
-    precisionPolicy: "decimal-truncate-toward-zero-8dp-v1",
+    precisionPolicy: C.PRECISION_POLICY,
     rawObservation: {
       headers: ["Point name", "Northing", "Height", "Latitude", "Longitude", "Elevation"],
       cells: ["TEST.1", "820000.000", "99.999", "22.32224000", "114.14118000", "23.128"],
@@ -667,10 +667,14 @@ test(
           {
             const original = cells[headers.indexOf(column)];
             assert.equal(parsed.points[i].rawObservation.cells[headers.indexOf(column)], original);
-            // Independent string slicing oracle for these plain-decimal fixtures.
+            // The ninth decimal digit determines the Excel-style rounding.
             const [integer, fraction = ""] = original.split(".");
+            const firstEight = Number(`${integer}.${fraction.slice(0, 8)}`);
+            const increment = Number(fraction[8]) >= 5
+              ? (original.startsWith("-") ? -1e-8 : 1e-8)
+              : 0;
             const expected = ["lat", "long"].includes(key) || (topcon && key === "elevation")
-              ? `${integer}.${fraction.padEnd(8, "0").slice(0, 8)}` : original;
+              ? (firstEight + increment).toFixed(8) : original;
             assert.equal(parsed.points[i][key], expected, `${file}:${i + 2} ${column}`);
           }
       }

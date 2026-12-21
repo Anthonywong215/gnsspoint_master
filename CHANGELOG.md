@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Round working latitude, longitude and Topcon `84H` to eight decimals at import to match Excel's eight-decimal CSV workflow. Exact decimal arithmetic rounds midpoint values away from zero. Direct conversion and Prepared CSV/TXT use the same inputs. Reimport the original receiver file to apply the new rule to a previously processed survey.
+
 ## 1.1.2
 
 - Truncate Topcon `84H` to eight decimals at import, alongside `B` and `L`. Use those three working values in LandsD requests and prepared downloads, and retain the original row for audit.

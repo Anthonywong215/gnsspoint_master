@@ -1,6 +1,6 @@
 # User guide
 
-**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.2**
+**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.3**
 
 From receiver TXT exports to unique-point mean coordinates for MicroStation.
 
@@ -25,7 +25,7 @@ Drag in `.txt`, `.csv` or `.tsv` files, or click Browse. Column order is flexibl
 - **Standard exports:** `Point name`, `Latitude`, `Longitude`, `Elevation`. Optional `Date` and `Time` drive playback.
 - **Topcon exports:** `Name`, `B` (latitude), `L` (longitude), `84H` (WGS84 ellipsoidal height). Optional `Start time`, such as `2026/10/16 09:32:30`, is split into date and time for playback. Do not rename Topcon's `Elevation` to a height field. Missing `84H` is rejected instead of substituting `Elevation` or `Z`.
 
-You can mix files from both receivers in the same import. Every working latitude/longitude is truncated toward zero to exactly eight decimal places immediately after parsing, before range QC, calculations and transformation. Original precision is retained only for audit, together with original timestamps and all supplied fields, including projected coordinates. Invalid or missing timestamps preserve the readings and switch playback to import order, with a notice.
+You can mix files from both receivers in the same import. The app rounds latitude, longitude and Topcon `84H` to eight decimal places at import, using the same rounding rule as Excel's eight-decimal display. The rounded values feed range checks, calculations and transformation. Audit exports retain the original precision, timestamps and all supplied fields, including projected coordinates. Invalid or missing timestamps preserve the readings and switch playback to import order, with a notice.
 
 - **Auto:** plain numbers are decimal degrees. Separated DMS such as `22°19′20.064″`, `22 19 20.064` or `22:19:20.064` is normalized locally.
 - **Decimal degrees:** decimal angles only; separated DMS is rejected.
@@ -139,7 +139,7 @@ With Northing first selected, the button reads **TYXZ TXT** and downloads `<orig
 - **Measurements CSV:** all readings, point/record IDs, source, time, individual coordinates/errors, exclusion flags and reasons.
 - **Point stats CSV:** one row per ID; original counts/mean/sample SD/min/max/range plus retained counts/mean/SD. Includes partial groups for analysis.
 - **JSON:** individual readings with named coordinates, provenance and exclusion flags/reasons; excluded observations are retained.
-- **Prepared CSV:** exactly `ID,Latitude,Longitude,Height`, with original measurement IDs, DMS normalized to decimal degrees, and WGS84 ellipsoidal height in metres. Latitude, longitude and Topcon `84H` use the same eight-decimal values already used in the app and in direct LandsD requests. The app truncates toward zero at import and includes trailing zeros, such as `22.32224000,114.14118000,23.12800000`. Other receiver formats use the height precision specified by their source file. The **LandsD coordinate converter** link beside this download opens [the government transformation tool](https://www.geodetic.gov.hk/en/services/tform/tform.aspx) in a new tab. Reimporting this format produces the identical request.
+- **Prepared CSV** contains `ID,Latitude,Longitude,Height`, with original measurement IDs, decimal degrees and WGS84 ellipsoidal height in metres. Latitude, longitude and Topcon `84H` use the same eight-decimal values as direct LandsD requests. For example, `114.246128268` becomes `114.24612827`, and `38.513` becomes `38.51300000`. Other receiver formats use the height precision specified by their source file. The **LandsD coordinate converter** link beside this download opens [the government transformation tool](https://www.geodetic.gov.hk/en/services/tform/tform.aspx). Reimport the original receiver file to apply the current rounding rule to a previously processed survey.
 
 - **Prepared TXT:** the same four fields and header as Prepared CSV, comma-separated, without a BOM.
 

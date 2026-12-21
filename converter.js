@@ -41,7 +41,7 @@
   const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
   const ANGLE_FORMATS = ["auto", "decimal", "dms", "packed"];
   const DECIMAL_SCALE = 100000000n;
-  const PRECISION_POLICY = "decimal-truncate-toward-zero-8dp-v1";
+  const PRECISION_POLICY = "decimal-round-half-away-from-zero-8dp-v2";
 
   // Parse decimal text as a rational before any floating-point arithmetic.
   // Bounds prevent malformed input from allocating unbounded BigInts.
@@ -65,19 +65,28 @@
   function formatEightDecimalUnits(units) {
     const negative = units < 0n;
     const digits = String(negative ? -units : units).padStart(9, "0");
-    // Canonical zero has no minus sign; BigInt division truncates toward zero.
+    // Canonical zero has no minus sign.
     return `${negative ? "-" : ""}${digits.slice(0, -8)}.${digits.slice(-8)}`;
   }
 
-  function truncateDecimal8(input) {
+  // Excel's fixed decimal display rounds an exact midpoint away from zero.
+  function roundQuotient(numerator, denominator) {
+    const negative = numerator < 0n;
+    const magnitude = negative ? -numerator : numerator;
+    let rounded = magnitude / denominator;
+    if ((magnitude % denominator) * 2n >= denominator) rounded++;
+    return negative ? -rounded : rounded;
+  }
+
+  function roundDecimal8(input) {
     const { numerator, denominator } = decimalFraction(input);
-    return formatEightDecimalUnits(numerator * DECIMAL_SCALE / denominator);
+    return formatEightDecimalUnits(roundQuotient(numerator * DECIMAL_SCALE, denominator));
   }
 
   function canonicalElevation(point) {
     if (point.sourceFormat !== "Topcon") return point.elevation;
     try {
-      return truncateDecimal8(point.elevation);
+      return roundDecimal8(point.elevation);
     } catch (error) {
       throw new Error(`Invalid Topcon 84H ellipsoidal height. ${error.message}`);
     }
@@ -93,7 +102,7 @@
   }
 
   // For callers that explicitly average geographic angles: standardize every
-  // observation first, average exact integer units, then truncate the mean once.
+  // observation first, average exact integer units, then round the mean once.
   // The app's existing CAD workflow averages transformed grid coordinates.
   function meanAngle(values, axis) {
     if (!values.length) throw new Error("At least one angle is required for a mean.");
@@ -101,7 +110,7 @@
       const angle = decimalFraction(parseAngle(value, axis).value);
       return total + angle.numerator * DECIMAL_SCALE / angle.denominator;
     }, 0n);
-    return formatEightDecimalUnits(sum / BigInt(values.length));
+    return formatEightDecimalUnits(roundQuotient(sum, BigInt(values.length)));
   }
 
   function parseCollectionTimestamp(date, time) {
@@ -414,7 +423,7 @@
         `${label} exceeds ${limit}°. Check the angle format and whether latitude and longitude are swapped.`,
       );
     return {
-      value: formatEightDecimalUnits(numerator * DECIMAL_SCALE / denominator),
+      value: formatEightDecimalUnits(roundQuotient(numerator * DECIMAL_SCALE, denominator)),
       format: detected,
       original: String(input).trim(),
     };
@@ -1389,7 +1398,7 @@
     EXAMPLE,
     EXPECTED,
     PRECISION_POLICY,
-    truncateAngle: truncateDecimal8,
+    roundDecimal8,
     canonicalCoordinates,
     meanAngle,
     parseCollectionTimestamp,
