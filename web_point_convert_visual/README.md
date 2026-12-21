@@ -49,7 +49,7 @@ If the map library is missing, no OSM tile requests can start. Run `npm test` to
 | Download         | Contents                                                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Results CSV      | Exactly `ID,Easting,Northing,mPD`; one mean row per fully converted unique point. Northing-first exports `ID,Northing,Easting,mPD`.        |
-| TXYZ TXT         | `<import-name>_converted.txt`: unique means and IDs without a header or BOM. Default `ID,Easting,Northing,mPD` (TXYZ); NE is TYXZ.           |
+| TXYZ / TYXZ TXT  | `<import-name>_TXYZ.txt` for `ID,Easting,Northing,mPD` or `<import-name>_TYXZ.txt` for `ID,Northing,Easting,mPD`. No header or BOM.        |
 | Measurements CSV | Every accepted reading, original/group/record IDs, source file/row, time, individual results/errors, exclusion flags and reasons.             |
 | Point stats CSV  | All-reading statistics plus retained counts, mean and sample SD per unique point; includes partial conversion counts.                       |
 | JSON             | Individual measurements, coordinates, provenance and exclusion flags/reasons, including excluded readings.                                 |
@@ -83,7 +83,8 @@ The **Data analysis and selection** panel plots every converted reading for the 
 The original import name is preserved without its extension. For `20261106_Topcon.txt`:
 
 - Prepared CSV / TXT: `20261106_Topcon_reduced.csv` / `.txt`.
-- Transformed mean CSV / TXT: `20261106_Topcon_converted.csv` / `.txt`.
+- Transformed mean CSV: `20261106_Topcon_converted.csv`.
+- MicroStation TXT: `20261106_Topcon_TXYZ.txt` for Easting first or `20261106_Topcon_TYXZ.txt` for Northing first.
 - Spreadsheet layout: `20261106_Topcon_converted_spreadsheet.csv`.
 - Detailed measurements, statistics and JSON add `_measurements` or `_statistics` after `_converted`.
 

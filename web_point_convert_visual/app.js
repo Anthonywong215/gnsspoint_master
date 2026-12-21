@@ -246,8 +246,9 @@
       "reduced",
       "txt",
     );
+    const coordinateFilename = C.coordinateFilename(state.points, state.outputOrder);
     $("export-filename-note").textContent =
-      `File names: ${C.exportFilename(state.points, "reduced", "csv")} / .txt for prepared data; ${C.exportFilename(state.points, "converted", "csv")} / .txt for transformed means. Multiple source names are combined.`;
+      `Prepared files use ${C.exportFilename(state.points, "reduced", "csv")} / .txt. Mean results use ${C.exportFilename(state.points, "converted", "csv")} and ${coordinateFilename}. Multiple source names are combined.`;
     const means = C.meanCoordinates(state.points);
     ui["results-button"].disabled = busy || !means.length;
     ui["results-button"].title = C.exportFilename(
@@ -265,11 +266,7 @@
     );
     ui["statistics-button"].disabled = busy || !done;
     ui["coordinate-button"].disabled = busy || !means.length;
-    ui["coordinate-button"].title = C.exportFilename(
-      state.points,
-      "converted",
-      "txt",
-    );
+    ui["coordinate-button"].title = coordinateFilename;
     ui["coordinate-button"].textContent =
       state.outputOrder === "EN" ? "↓ TXYZ TXT" : "↓ TYXZ TXT";
     ui["json-button"].disabled = busy || !done;
@@ -1010,7 +1007,7 @@
     try {
       download(
         C.coordinateText(state.points, state.outputOrder),
-        C.exportFilename(state.points, "converted", "txt"),
+        C.coordinateFilename(state.points, state.outputOrder),
         "text/plain;charset=utf-8",
       );
     } catch (error) {

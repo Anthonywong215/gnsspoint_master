@@ -124,7 +124,7 @@ Choose ID, Northing, Easting, mPD to swap the horizontal fields. Table and downl
 
 ## 9. Create the converted TXT for TXYZ
 
-After conversion, click **TXYZ TXT**. The app directly downloads `<original-import-name>_converted.txt` without a header or BOM:
+After conversion, click **TXYZ TXT** to download `<original-import-name>_TXYZ.txt`. The rows contain the point ID, Easting, Northing and mPD height, without a header or BOM.
 
 ```text
 SC43,832590.508,820358.910,26.009
@@ -132,7 +132,7 @@ SC43,832590.508,820358.910,26.009
 
 **T** is unique point ID, **X** is mean Easting, **Y** is mean Northing and **Z** is mean mPD height. Fields are comma-separated and coordinates are in metres. Use a matching text-coordinate layout and comma delimiter in MicroStation. Bentley's [coordinate-import guidance](https://bentleysystems.service-now.com/community?id=kb_article_view&sysparm_article=KB0110853) describes its XYZ Text / Import Coordinates workflow; labels/options vary by installed version.
 
-With Northing-first selected, the button reads **TYXZ TXT**, and the row is `ID,Northing,Easting,mPD`. Match that Y/X order in the importer. TXT export rejects IDs containing commas, quotes or line breaks; Results CSV supports quoted IDs.
+With Northing first selected, the button reads **TYXZ TXT** and downloads `<original-import-name>_TYXZ.txt` with rows in `ID,Northing,Easting,mPD` order. Match that Y/X order in the importer. TXT export rejects IDs containing commas, quotes or line breaks. Results CSV supports quoted IDs.
 
 ## Other downloads
 
@@ -147,7 +147,7 @@ Measurements CSV and JSON retain the original angles separately; **Original obse
 
 The app transforms each standardized observation before averaging projected results. There is no geographic-mean-first UI/export. A manual workflow that averages geographic coordinates before transformation is incompatible with this processing order. Existing projected inputs remain map-only and keep their original N/E/Z. Datum parameters and height mappings are unchanged. Different transformation algorithms/settings can still yield different results even for identical input strings; regenerate historical conversions if their input precision differs.
 
-File names keep the original import name, with `_reduced` for prepared files and `_converted` for transformed results. For example, `20261106_Topcon.txt` produces `20261106_Topcon_reduced.csv` or `.txt`, and `20261106_Topcon_converted.csv` or `.txt`. The spreadsheet layout adds `_spreadsheet`; detailed measurements and statistics add `_measurements` or `_statistics` after `_converted`. Multiple input names are combined for combined downloads; very long names are shortened. The manual example uses `manual_example`. Check the displayed file-name note or download-button tooltip before downloading.
+File names keep the original import name. Prepared files add `_reduced`, mean CSVs add `_converted`, and MicroStation TXT files add `_TXYZ` or `_TYXZ`. The spreadsheet layout adds `_spreadsheet`. Detailed measurements and statistics add `_measurements` or `_statistics` after `_converted`. Names are combined for multiple inputs and shortened when necessary. The manual example uses `manual_example`. The app shows the filenames beside the export controls and in the download button tooltips.
 
 Downloads include all applicable files/pages, independent of which groups are expanded. Save before refreshing or closing: the workspace is not stored permanently.
 

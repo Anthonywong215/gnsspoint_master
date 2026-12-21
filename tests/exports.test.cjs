@@ -208,7 +208,7 @@ test("spreadsheet point blocks remain separate and CSV identifiers are safely es
   assert.equal(formula[1][9], "'=DANGEROUS.1");
 });
 
-test("export filenames keep the original stem and append reduced or converted", () => {
+test("export filenames keep the original stem and identify the export format", () => {
   const input = points();
   assert.equal(
     C.exportFilename(input, "reduced", "csv"),
@@ -223,8 +223,12 @@ test("export filenames keep the original stem and append reduced or converted", 
     "20261106_Topcon_converted.csv",
   );
   assert.equal(
-    C.exportFilename(input, "converted", "txt"),
-    "20261106_Topcon_converted.txt",
+    C.coordinateFilename(input),
+    "20261106_Topcon_TXYZ.txt",
+  );
+  assert.equal(
+    C.coordinateFilename(input, "NE"),
+    "20261106_Topcon_TYXZ.txt",
   );
   assert.equal(
     C.exportFilename(input, "converted", "csv", "spreadsheet"),

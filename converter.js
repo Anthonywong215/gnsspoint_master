@@ -1084,6 +1084,12 @@
     return `${exportBaseName(points)}_${stage}${detail ? `_${detail}` : ""}.${extension}`;
   }
 
+  function coordinateFilename(points, order = "EN") {
+    const [firstCoordinate] = outputKeys(order);
+    const layout = firstCoordinate === "hkE" ? "TXYZ" : "TYXZ";
+    return `${exportBaseName(points)}_${layout}.txt`;
+  }
+
   function preparedCsv(points) {
     return makeCsv(
       ["ID", "Latitude", "Longitude", "Height"],
@@ -1327,7 +1333,7 @@
     const rows = meanCoordinates(points).map((point) => {
       if (/[,"\r\n]/.test(point.pointId))
         throw new Error(
-          `Point ID "${point.pointId}" contains a comma, quote or line break that is not supported by TXYZ text. Use Results CSV or rename the point before creating coordinate.txt.`,
+          `Point ID "${point.pointId}" contains a comma, quote or line break that is not supported by TXYZ or TYXZ text. Use Results CSV or rename the point before exporting coordinate TXT.`,
         );
       return [point.pointId, ...keys.map((key) => point[key].toFixed(3))].join(
         ",",
@@ -1400,6 +1406,7 @@
     preparedCsv,
     exportBaseName,
     exportFilename,
+    coordinateFilename,
     resultsCsv,
     measurementsCsv,
     topoCsv,
