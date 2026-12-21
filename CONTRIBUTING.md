@@ -9,7 +9,7 @@ npm test
 npm start
 ```
 
-Keep `converter.js` usable in both a browser and Node. Keep map/playback presentation in `map.js` and interface state in `app.js`. All API conversions operate on individual normalized measurements; point means are calculated only afterward.
+Keep `converter.js` usable in both a browser and Node. Keep map/playback presentation in `map.js` and interface state in `app.js`. API conversions and coordinate exports operate on individual standardized readings. Calculate group means only in explicit analysis.
 
 When changing exports, test both EN and NE order, repeated measurement names across files, incomplete conversions, numeric precision and the exact four-column output. Preserve original measurement IDs and source provenance. Application output must never substitute sample values for a failed network response.
 

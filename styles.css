@@ -426,6 +426,12 @@ h2 {
 .file-list .filename {
   overflow-wrap: anywhere;
 }
+.file-mode-warning {
+  display: inline-block;
+  margin-inline-start: 0.4em;
+  color: #92572e;
+  cursor: help;
+}
 .file-list .file-meta {
   white-space: nowrap;
   color: #8b968d;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.5
+
+- Preserve the receiver's Survey Mode in Topo CSV. Add a Laser download and a combined IMU/Tilt and Bubble download. All three keep individual converted readings in import order.
+- Flag imported files with missing survey modes. The filename icon explains which files have missing or blank mode data.
+
+## 1.1.4
+
+- Match MicroStation TXT and Results CSV to Topo CSV's individual reading export. Keep repeated names, original import order and every successful conversion. Open in All measurements view and show grouped statistics only when selected for analysis.
+
 ## 1.1.3
 
 - Round working latitude, longitude and Topcon `84H` to eight decimals at import to match Excel's eight-decimal CSV workflow. Exact decimal arithmetic rounds midpoint values away from zero. Direct conversion and Prepared CSV/TXT use the same inputs. Reimport the original receiver file to apply the new rule to a previously processed survey.

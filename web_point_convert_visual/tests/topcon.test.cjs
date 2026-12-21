@@ -99,7 +99,7 @@ test("Topcon Start time supports chronological mixed-receiver playback and retai
   }
 });
 
-test("Topcon duplicate observation names retain compound point IDs and converted means", () => {
+test("Topcon TXT retains same-named readings and the full original names", () => {
   const points = C.parseExport(sample).points.map((p, index) => ({
     ...p,
     recordId: `record-${index}`,
@@ -118,11 +118,11 @@ test("Topcon duplicate observation names retain compound point IDs and converted
   assert.notEqual(points[0].recordId, points[1].recordId);
   assert.equal(
     C.coordinateText(points),
-    "DEMO.010,832591.508,820359.910,27.009\r\nDEMO.020,832593.508,820361.910,29.009\r\n",
+    "DEMO.010.1,832590.508,820358.910,26.009\r\nDEMO.010.1,832591.508,820359.910,27.009\r\nDEMO.010.2,832592.508,820360.910,28.009\r\nDEMO.020.1,832593.508,820361.910,29.009\r\n",
   );
   assert.equal(
     C.coordinateText(points, "NE"),
-    "DEMO.010,820359.910,832591.508,27.009\r\nDEMO.020,820361.910,832593.508,29.009\r\n",
+    "DEMO.010.1,820358.910,832590.508,26.009\r\nDEMO.010.1,820359.910,832591.508,27.009\r\nDEMO.010.2,820360.910,832592.508,28.009\r\nDEMO.020.1,820361.910,832593.508,29.009\r\n",
   );
   const csv = C.measurementsCsv(points);
   assert.match(csv, /Source format,Original collection timestamp/);

@@ -102,26 +102,21 @@ test("retained statistics use sample SD with n minus one and exclude only the se
   assert.equal(points.length, 4);
 });
 
-test("EN/NE CSV and TXYZ use retained means while all raw readings and flags remain available", () => {
+test("group analysis exclusions leave every coordinate export row intact", () => {
   const points = [0, 0, 0, 12].map((delta, index) => reading(delta, index));
   const originalCsv = C.resultsCsv(points);
+  const originalTxt = C.coordinateText(points);
   points[3].excludedFromMean = true;
   points[3].exclusionReason = "Manually excluded in data analysis";
-  assert.equal(
-    C.resultsCsv(points),
-    "\uFEFFID,Easting,Northing,mPD\r\nTEST,832590.508,820358.910,26.009\r\n",
-  );
-  assert.equal(
-    C.coordinateText(points),
-    "TEST,832590.508,820358.910,26.009\r\n",
-  );
+  assert.equal(C.resultsCsv(points), originalCsv);
+  assert.equal(C.coordinateText(points), originalTxt);
   assert.equal(
     C.coordinateText(points, "NE"),
-    "TEST,820358.910,832590.508,26.009\r\n",
+    "TEST.1,820358.910,832590.508,26.009\r\nTEST.2,820358.910,832590.508,26.009\r\nTEST.3,820358.910,832590.508,26.009\r\nTEST.4,820364.910,832602.508,30.009\r\n",
   );
   assert.match(
     C.resultsCsv(points, "NE"),
-    /ID,Northing,Easting,mPD\r\nTEST,820358.910,832590.508,26.009/,
+    /ID,Northing,Easting,mPD\r\nTEST\.1,820358.910,832590.508,26.009/,
   );
   assert.equal(
     C.parseDelimited(C.preparedCsv(points).replace(/^\uFEFF/, ""), ",").length,
@@ -150,11 +145,11 @@ test("EN/NE CSV and TXYZ use retained means while all raw readings and flags rem
   assert.equal(
     C.resultsCsv(points),
     originalCsv,
-    "restoring a reading restores the original export",
+    "restoring a reading leaves the original export intact",
   );
 });
 
-test("selection never merges point groups or silently exports incomplete or empty groups", () => {
+test("explicit means use only complete groups with retained readings", () => {
   const first = [reading(0, 0), reading(1, 1), reading(20, 2)];
   first[2].excludedFromMean = true;
   const other = [reading(10, 0, "OTHER"), reading(12, 1, "OTHER")];
@@ -173,7 +168,6 @@ test("selection never merges point groups or silently exports incomplete or empt
   assert.equal(C.meanCoordinates([...first, pending]).length, 0);
   for (const point of first) point.excludedFromMean = true;
   assert.deepEqual(C.meanCoordinates(first), []);
-  assert.equal(C.coordinateText(first), "");
 });
 
 test("selection target and conversion guards protect meaningful statistics", () => {

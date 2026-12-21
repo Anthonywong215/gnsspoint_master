@@ -90,7 +90,7 @@ test("website Results CSV round-trips in both EN and NE order without swapping a
     assert.equal(C.isGridText(csv), true);
     const parsed = C.parseGridText(csv);
     assert.deepEqual(parsed.issues, []);
-    assert.equal(parsed.points[0].name, "SC43");
+    assert.equal(parsed.points[0].name, "SC43.1");
     assert.equal(parsed.points[0].northing, "820358.910");
     assert.equal(parsed.points[0].easting, "832590.508");
     assert.equal(parsed.points[0].z, "26.009");

@@ -664,6 +664,9 @@
     const headers = records[0].cells.map(normalize);
     const { topcon, prepared, south, profile, fieldMapping, columns } =
       resolveExportHeader(headers);
+    const surveyModeIndex = headers.indexOf("surveymode");
+    if (surveyModeIndex !== headers.lastIndexOf("surveymode"))
+      throw new Error("More than one Survey Mode column was found. Keep the receiver's original Survey Mode column.");
     const points = [],
       issues = [],
       formatCounts = { decimal: 0, dms: 0, packed: 0, mixed: 0 };
@@ -687,6 +690,8 @@
       };
       for (const [key, index] of Object.entries(columns))
         point[key] = (record.cells[index] ?? "").trim();
+      if (surveyModeIndex !== -1)
+        point.surveyMode = (record.cells[surveyModeIndex] ?? "").trim();
       Object.assign(point, pointIdentity(point.name));
       if (topcon || prepared || south) point.sourceFormat = profile;
       if (startTimeIndex !== -1) {
@@ -1182,13 +1187,33 @@
     );
   }
 
-  function topoCsv(points) {
-    const keys = ["hkN", "hkE", "hkpd"];
+  function convertedRows(points, order = "EN") {
+    const keys = outputKeys(order);
+    return points.filter((point) => point.result).map(({ name, result }) => {
+      const grid = validateResponse(result);
+      return [name, ...keys.map((key) => grid[key].toFixed(3))];
+    });
+  }
+
+  function topoReadings(points, filter = "all") {
+    if (filter === "all") return points.filter((point) => point.result);
+    const modes = filter === "laser" ? ["laser"]
+      : filter === "tilt_bubble" ? ["imu", "tilt", "bubble"]
+      : null;
+    if (!modes) throw new Error("Unknown Topo CSV survey mode filter.");
+    return points.filter((point) =>
+      point.result && modes.includes(String(point.surveyMode ?? "").trim().toLowerCase()),
+    );
+  }
+
+  function topoCsv(points, filter = "all") {
+    const readings = topoReadings(points, filter);
     return makeCsv(
-      ["Point name", ...keys],
-      points.filter((point) => point.result).map((point) => [
-        safeName(point.name),
-        ...keys.map((key) => point.result[key].toFixed(3)),
+      ["Point name", ...outputKeys("NE"), "Survey Mode"],
+      convertedRows(readings, "NE").map(([name, ...values], index) => [
+        safeName(name),
+        ...values,
+        safeName(readings[index].surveyMode ?? ""),
       ]),
     );
   }
@@ -1215,10 +1240,7 @@
     const labels = { hkE: "Easting", hkN: "Northing", hkpd: "mPD" };
     return makeCsv(
       ["ID", ...keys.map((key) => labels[key])],
-      meanCoordinates(points).map((point) => [
-        safeName(point.pointId),
-        ...keys.map((key) => point[key].toFixed(3)),
-      ]),
+      convertedRows(points, order).map(([name, ...values]) => [safeName(name), ...values]),
     );
   }
 
@@ -1349,15 +1371,13 @@
   }
 
   function coordinateText(points, order = "EN") {
-    const keys = outputKeys(order);
-    const rows = meanCoordinates(points).map((point) => {
-      if (/[,"\r\n]/.test(point.pointId))
+    const rows = convertedRows(points, order).map((row) => {
+      const [name] = row;
+      if (/[,"\r\n]/.test(name))
         throw new Error(
-          `Point ID "${point.pointId}" contains a comma, quote or line break that is not supported by TXYZ or TYXZ text. Use Results CSV or rename the point before exporting coordinate TXT.`,
+          `Point ID "${name}" contains a comma, quote or line break that is not supported by TXYZ or TYXZ text. Use Results CSV or rename the point before exporting coordinate TXT.`,
         );
-      return [point.pointId, ...keys.map((key) => point[key].toFixed(3))].join(
-        ",",
-      );
+      return row.join(",");
     });
     return rows.length ? rows.join("\r\n") + "\r\n" : "";
   }
@@ -1427,8 +1447,10 @@
     exportBaseName,
     exportFilename,
     coordinateFilename,
+    convertedRows,
     resultsCsv,
     measurementsCsv,
+    topoReadings,
     topoCsv,
     resultsJson,
     coordinateText,

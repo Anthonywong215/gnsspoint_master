@@ -1,8 +1,8 @@
 # User guide
 
-**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.3**
+**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.5**
 
-From receiver TXT exports to unique-point mean coordinates for MicroStation.
+From receiver TXT exports to individual converted coordinates for MicroStation.
 
 ## 1. Open the website
 
@@ -60,9 +60,9 @@ Loading a new set replaces the previous pasted set. Invalid rows, failed request
 
 ### Review receiver measurements
 
-`SC43.1`, `SC43.2`, `SC43.3` share unique point ID **SC43**. Only a final dot followed by digits is removed; IDs are case-sensitive. `AREA.SC43.003` becomes point `AREA.SC43`, measurement index `003`.
+Choose **Group by point ID for analysis** to review known repeat measurements together. In this view, `SC43.1`, `SC43.2`, and `SC43.3` share group ID **SC43**. A final dot followed by digits identifies the measurement index. Group IDs are case-sensitive.
 
-The page distinguishes unique points from imported measurements. Expand a point, use Expand all / Collapse all, or select All measurements. Same-named readings, including duplicates within one file, are retained separately. For example, `2098.010.1` and `2098.010.2` belong to **2098.010**. Measurements CSV/JSON preserves each original name, group ID, unique Record ID, source file/line, receiver format and recorded time, including Topcon's original timestamp.
+**All measurements** is the default view. Every reading, including repeated names within or across files, retains a separate row. Measurements CSV/JSON preserves each original name, group ID, unique Record ID, source file/line, receiver format and recorded time, including Topcon's original timestamp.
 
 ## 5. Map and collection playback
 
@@ -80,17 +80,17 @@ When every reading has valid Date (`YYYY-MM-DD`) and Time (`HH:mm:ss`, optionall
 
 Click Convert with LandsD. The app makes two requests at a time; an individual request times out after 30 seconds. Stop conversion retains completed results. Convert remaining resumes or retries pending/failed readings.
 
-Each reading is converted individually before averaging. Expand a group to see mean, sample standard deviation, min/max and range of completed results. Sample SD uses `n − 1` and is unavailable for a single reading. Partial statistics display used/total counts.
+Each reading converts individually. Results CSV, Topo CSV and TXT can export every successful reading. In grouped analysis, a group can be expanded to show mean, sample standard deviation, min/max and range of completed results.
 
 ## 7. Analyze repeated measurements
 
-The **Data analysis and selection** panel appears before **MicroStation coordinate export**. Use it after converting the receiver readings.
+Choose **Group by point ID for analysis** under **Review** after conversion to show the **Data analysis and selection** panel. Confirm that the selected group contains readings of the same physical point before using its statistics.
 
 1. Select a **Point ID** to plot all its converted readings.
 2. Use **Plan spread** to inspect horizontal clustering at equal Easting and Northing scales. Use the Easting, Northing and height profiles to check for drift and steps in import order. The profiles share a vertical scale.
 3. Choose **Rank departures by** to sort the table by 3D distance, horizontal distance, height, Easting or Northing. The table displays 50 readings per page and the graphs show every converted reading.
 
-All readings contribute to the CAD mean once converted. Sample SD is available from two readings. A shift shared by the whole set can be checked against independent survey control.
+Sample SD is available from two readings. A shift shared by the whole set can be checked against independent survey control. Coordinate exports keep every successful reading separate.
 
 ### Export a spreadsheet worksheet layout
 
@@ -107,37 +107,41 @@ Observations appear in import order. The sheet always uses N/E/mPD order, even i
 
 Open the CSV in Excel, select the ten data columns below its header, and paste into an unmerged A2:J… area of your template. Apply the template's colours and merges afterward; CSV contains values rather than formatting.
 
-## 8. Download unique-point mean CSV
+## 8. Download converted readings CSV
 
-Use the separate **Unique point means** panel. A group enters this export only after **all its accepted measurements convert**. Its exported mean uses all the readings for that point. Incomplete groups remain in the measurement/statistics downloads, and the panel shows ready/incomplete counts.
+Use the **Converted readings** panel. Results CSV preserves each successfully converted reading and its original name in import order. Repeated names appear on separate rows.
 
-The default Results CSV has exactly four columns and one mean row per eligible ID:
+The default Results CSV contains four columns:
 
 ```csv
 ID,Easting,Northing,mPD
-SC43,832590.508,820358.910,26.009
+SC43.1,832590.508,820358.910,26.009
+SC43.1,832600.510,820360.912,26.011
 ```
 
-Choose ID, Northing, Easting, mPD to swap the horizontal fields. Table and download values follow immediately without reconversion. Means are rounded to three decimals after averaging individual LandsD results.
-
-![Unique point mean export panel](images/mean-export.png)
+Choose ID, Northing, Easting, mPD to swap the horizontal fields. The preview and downloads update immediately. Individual coordinates are shown in metres to three decimals.
 
 ## 9. Create the converted TXT for TXYZ
 
 After conversion, click **TXYZ TXT** to download `<original-import-name>_TXYZ.txt`. The rows contain the point ID, Easting, Northing and mPD height, without a header or BOM.
 
 ```text
-SC43,832590.508,820358.910,26.009
+SC43.1,832590.508,820358.910,26.009
+SC43.1,832600.510,820360.912,26.011
 ```
 
-**T** is unique point ID, **X** is mean Easting, **Y** is mean Northing and **Z** is mean mPD height. Fields are comma-separated and coordinates are in metres. Use a matching text-coordinate layout and comma delimiter in MicroStation. Bentley's [coordinate-import guidance](https://bentleysystems.service-now.com/community?id=kb_article_view&sysparm_article=KB0110853) describes its XYZ Text / Import Coordinates workflow; labels/options vary by installed version.
+**T** is the original point name, **X** is Easting, **Y** is Northing and **Z** is mPD height. The file contains the same individual readings as Topo CSV. Use the matching layout and comma delimiter in MicroStation. [Bentley coordinate-import guidance](https://bentleysystems.service-now.com/community?id=kb_article_view&sysparm_article=KB0110853)
 
 With Northing first selected, the button reads **TYXZ TXT** and downloads `<original-import-name>_TYXZ.txt` with rows in `ID,Northing,Easting,mPD` order. Match that Y/X order in the importer. TXT export rejects IDs containing commas, quotes or line breaks. Results CSV supports quoted IDs.
 
 ## Other downloads
 
+- **Topo CSV** exports every successful reading with its original `Survey Mode` in the last column. Rows without a recorded mode have a blank cell.
+- **Laser Topo CSV** contains the Laser readings. **Tilt & Bubble Topo CSV** contains IMU, Tilt and Bubble readings. Both files keep the original mode label and import order.
+
+A warning icon beside an imported filename indicates missing survey mode data. Hover over it for details.
 - **Measurements CSV:** all readings, point/record IDs, source, time, individual coordinates/errors, exclusion flags and reasons.
-- **Point stats CSV:** one row per ID; original counts/mean/sample SD/min/max/range plus retained counts/mean/SD. Includes partial groups for analysis.
+- **Point stats CSV** is available in grouped analysis. It lists counts, mean, sample SD, min/max, and range per group ID.
 - **JSON:** individual readings with named coordinates, provenance and exclusion flags/reasons; excluded observations are retained.
 - **Prepared CSV** contains `ID,Latitude,Longitude,Height`, with original measurement IDs, decimal degrees and WGS84 ellipsoidal height in metres. Latitude, longitude and Topcon `84H` use the same eight-decimal values as direct LandsD requests. For example, `114.246128268` becomes `114.24612827`, and `38.513` becomes `38.51300000`. Other receiver formats use the height precision specified by their source file. The **LandsD coordinate converter** link beside this download opens [the government transformation tool](https://www.geodetic.gov.hk/en/services/tform/tform.aspx). Reimport the original receiver file to apply the current rounding rule to a previously processed survey.
 
@@ -145,15 +149,15 @@ With Northing first selected, the button reads **TYXZ TXT** and downloads `<orig
 
 Measurements CSV and JSON retain the original angles separately; **Original observation JSON** / `rawObservation` also retains every decoded input field, including supplied projected N/E/Z. These fields are audit-only and never used in calculations. JSON's `canonicalCoordinates` contains the exact eight-decimal working strings. Keep the original file for a byte-level audit.
 
-The app transforms each standardized observation before averaging projected results. There is no geographic-mean-first UI/export. A manual workflow that averages geographic coordinates before transformation is incompatible with this processing order. Existing projected inputs remain map-only and keep their original N/E/Z. Datum parameters and height mappings are unchanged. Different transformation algorithms/settings can still yield different results even for identical input strings; regenerate historical conversions if their input precision differs.
+The app transforms each standardized observation individually. Existing projected inputs stay in the map and retain their original N/E/Z. Compare transformations using the same working coordinates and datum settings.
 
-File names keep the original import name. Prepared files add `_reduced`, mean CSVs add `_converted`, and MicroStation TXT files add `_TXYZ` or `_TYXZ`. The spreadsheet layout adds `_spreadsheet`. Detailed measurements and statistics add `_measurements` or `_statistics` after `_converted`. Names are combined for multiple inputs and shortened when necessary. The manual example uses `manual_example`. The app shows the filenames beside the export controls and in the download button tooltips.
+File names keep the original import name. Prepared files add `_reduced`, Results CSV adds `_converted`, and MicroStation TXT files add `_TXYZ` or `_TYXZ`. The spreadsheet layout adds `_spreadsheet`. Detailed measurements and statistics add `_measurements` or `_statistics` after `_converted`. Names are combined for multiple inputs and shortened when necessary. The manual example uses `manual_example`. The app shows the filenames beside the export controls and in the download button tooltips.
 
 Downloads include all applicable files/pages, independent of which groups are expanded. Save before refreshing or closing: the workspace is not stored permanently.
 
 ## Troubleshooting
 
-- **No mean rows:** finish/retry every reading for the point. Partially converted groups stay out of the four-column CAD exports.
+- **Missing coordinate rows** can be retried with **Convert remaining**. The coordinate downloads include successful readings.
 - **Wrong angle format:** choose the right mode, clear and reimport. Packed DMS is never guessed.
 - **Blank background:** use `start.cmd` or the local server and check internet access. Point overlays/bounds still work without tiles.
 - **API error:** inspect the reading's message, retry, or open its government request.

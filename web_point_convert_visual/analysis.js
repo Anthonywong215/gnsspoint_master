@@ -279,7 +279,7 @@
     $("analysis-metric").disabled = busy || !analysis.convertedCount;
     $("analysis-sheet-button").disabled = busy || !complete;
     $("analysis-summary").textContent = group
-      ? `${group.pointId}: ${analysis.convertedCount} of ${analysis.count} readings converted. ${complete ? "All readings contribute to the CAD mean." : "The plots show converted readings so far. The CAD mean requires all readings to convert."}`
+      ? `${group.pointId} has ${analysis.convertedCount} of ${analysis.count} readings converted. The plots and statistics summarize those readings for review.`
       : "Import and convert receiver measurements to analyze their spread. Pasted grid points are map-only.";
     $("analysis-charts").hidden = !analysis.rows.length;
     $("analysis-chart-grid").replaceChildren(...buildCharts(analysis.rows, analysis.count));

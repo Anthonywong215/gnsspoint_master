@@ -1,8 +1,8 @@
 # GNSS → HK1980 coordinate converter
 
-**By Anthony Wong · Version 1.1.3**
+**By Anthony Wong · Version 1.1.5**
 
-A local website for preparing GNSS exports, converting individual WGS84 readings with the Hong Kong Lands Department API, and exporting one mean coordinate per unique survey point for CAD.
+A local website for preparing GNSS exports, converting individual WGS84 readings with the Hong Kong Lands Department API, and exporting each converted reading for CAD.
 
 **WGS84 latitude / longitude + ellipsoidal height → HK80 Easting / Northing + height in mPD.**
 
@@ -14,7 +14,7 @@ A local website for preparing GNSS exports, converting individual WGS84 readings
 2. Use [Node.js](https://nodejs.org/) 22 or later. No package installation or build is needed.
 3. On Windows, double-click **start.cmd**. Elsewhere, run `npm start` from this folder and open [the local website](http://127.0.0.1:8080).
 4. Drag in TXT, CSV or TSV exports. Try [samples/demo_decimal.txt](samples/demo_decimal.txt): six synthetic readings of two unique points.
-5. Click **Convert with LandsD**, then download **Results CSV** or **TXYZ TXT** in **Unique point means**.
+5. Click **Convert with LandsD**, then download **Results CSV** or **TXYZ TXT** in **Converted readings**.
 6. For the LandsD website's file upload, use **Prepared CSV for LandsD**. The `_reduced.csv` contains the same eight-decimal latitude and longitude and ellipsoidal height as the direct requests.
 
 Read the [user guide](docs/USER_GUIDE.md), or open the [printable HTML guide](docs/USER_GUIDE.html) in a browser. Opening `index.html` directly supports import, conversion and point overlays; use the launcher for the OSM background.
@@ -49,8 +49,11 @@ If the map library is missing, no OSM tile requests can start. Run `npm test` to
 
 | Download         | Contents                                                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Results CSV      | Exactly `ID,Easting,Northing,mPD`; one mean row per fully converted unique point. Northing-first exports `ID,Northing,Easting,mPD`.        |
-| TXYZ / TYXZ TXT  | `<import-name>_TXYZ.txt` for `ID,Easting,Northing,mPD` or `<import-name>_TYXZ.txt` for `ID,Northing,Easting,mPD`. No header or BOM.        |
+| Results CSV      | One row per successfully converted reading, with its original name. The output selector sets the Easting/Northing order. |
+| Topo CSV         | The same readings in `Point name,hkN,hkE,hkpd,Survey Mode` order. The final column carries the receiver's original label when available. |
+| Laser Topo CSV   | The Topo CSV rows recorded in Laser mode. |
+| Tilt & Bubble Topo CSV | The Topo CSV rows recorded in IMU, Tilt or Bubble mode. |
+| TXYZ / TYXZ TXT  | The same readings as Topo CSV, without a header or BOM. Select `_TXYZ.txt` for Easting first or `_TYXZ.txt` for Northing first. |
 | Measurements CSV | Every accepted reading, original/group/record IDs, source file/row, time, individual results/errors, exclusion flags and reasons.             |
 | Point stats CSV  | All-reading statistics plus retained counts, mean and sample SD per unique point; includes partial conversion counts.                       |
 | JSON             | Individual measurements, coordinates, provenance and exclusion flags/reasons, including excluded readings.                                 |
@@ -62,20 +65,22 @@ Example Results CSV:
 
 ```csv
 ID,Easting,Northing,mPD
-SC43,832590.508,820358.910,26.009
+SC43.1,832590.508,820358.910,26.009
+SC43.1,832600.510,820360.912,26.011
 ```
 
 Equivalent headerless converted TXT:
 
 ```text
-SC43,832590.508,820358.910,26.009
+SC43.1,832590.508,820358.910,26.009
+SC43.1,832600.510,820360.912,26.011
 ```
 
-Means are calculated from individual LandsD results, then rounded to three decimal places. A point enters the four-column CAD exports only when **all its accepted readings have converted**. Incomplete groups remain in the detailed measurement/statistics exports; the interface shows the ready/incomplete counts.
+Results CSV, Topo CSV and MicroStation TXT export all successful LandsD results in import order at three decimal places. Each reading keeps its full original name, including any numeric suffix. Readings with identical names get separate rows. Results are available as soon as the readings convert.
 
 ### Data analysis and selection
 
-The **Data analysis and selection** panel plots every converted reading for the selected point. The equal-scale Easting/Northing scatterplot shows directional spread. The three signed profiles follow import order and share a vertical scale, making drift and steps visible. The table can rank departures by 3D distance, horizontal distance, height, Easting or Northing. All readings contribute to the mean once the point is fully converted. Check against independent survey control for a shift shared by every reading.
+Choose **Group by point ID for analysis** in **Review** to open the optional **Data analysis and selection** panel. Use it when you have confirmed that the grouped readings refer to the same survey point. The Easting/Northing scatterplot shows directional spread. The three signed profiles show drift and steps, and the table ranks departures. Coordinate exports continue to use individual readings.
 
 **Spreadsheet layout CSV** exports the selected point for a ten-column survey worksheet: A point ID, B Northing, C Easting, D height (mPD), E statistic label, F/G/H statistic values for N/E/height, I remark, J original measurement name. Average, Max, Min, Max–Min and sample SD occupy the first five data rows in E–H, using all readings in import order. Every original name is retained. Short groups are padded to five rows so no statistic is lost. The layout always uses Northing before Easting, independently of the MicroStation output selector. Open in Excel and copy the data rows (without the header) into an unmerged ten-column range. CSV carries values, not colours, strikethrough or merged cells.
 
@@ -84,7 +89,7 @@ The **Data analysis and selection** panel plots every converted reading for the 
 The original import name is preserved without its extension. For `20261106_Topcon.txt`:
 
 - Prepared CSV / TXT: `20261106_Topcon_reduced.csv` / `.txt`.
-- Transformed mean CSV: `20261106_Topcon_converted.csv`.
+- Converted readings CSV: `20261106_Topcon_converted.csv`.
 - MicroStation TXT: `20261106_Topcon_TXYZ.txt` for Easting first or `20261106_Topcon_TYXZ.txt` for Northing first.
 - Spreadsheet layout: `20261106_Topcon_converted_spreadsheet.csv`.
 - Detailed measurements, statistics and JSON add `_measurements` or `_statistics` after `_converted`.
@@ -97,7 +102,7 @@ Decimal text and scientific notation are parsed with exact integer arithmetic. D
 
 `inputAngles` retains the source angle text and detected formats for audit. `rawObservation` separately retains every decoded original header/cell, including supplied projected E/N/Z and metadata, in JSON and the Measurements CSV's **Original observation JSON** column. Rejected-row issues also retain that raw record. This preserves field values, not the original file's bytes/CSV quoting; keep source files for byte-level audit. JSON retains its existing numeric latitude/longitude fields and adds exact eight-place strings under `canonicalCoordinates`, plus a versioned `precisionPolicy`. Audit fields never supply calculation inputs.
 
-The app continues to **transform individual standardized observations, then average retained HK1980 results**. It has no geographic-mean-first UI or manual mean-geographic export. For explicit geographic averaging callers, `meanAngle(values, axis)` first standardizes every angle, averages exact integer units, and rounds the derived mean to eight places. Pass that returned string to both `buildUrl` and `preparedCsv` to preserve identical precision. Do not replace it with a floating-point mean of raw observations. Averaging before transformation is a different workflow and is not silently substituted for the app's projected-coordinate means. The separate `GNSS Origin Check.ipynb` notebook is outside this app: its raw-coordinate QC and tolerance-based matching of historical converted files do not enforce this precision contract. Use newly prepared app inputs and regenerated conversions when comparing that workflow.
+The app transforms and exports each standardized observation individually. Grouped analysis calculates statistics for review. For callers explicitly averaging geographic angles, `meanAngle(values, axis)` standardizes every angle, averages exact integer units and rounds the derived mean to eight places. Pass the returned value to `buildUrl` and `preparedCsv` to preserve identical precision. The separate `GNSS Origin Check.ipynb` notebook applies its own precision and historical matching rules.
 
 Existing projected-coordinate imports remain map-only: original N/E/Z are retained and cannot be re-exported as WGS84 inputs or transformed again through the GNSS path. Receiver-supplied projected fields are retained for audit but do not replace LandsD results. The datum request remains `wgsgeog → hkgrid`, `inUnit=decDeg`, with the same ellipsoidal height and LandsD endpoint; no datum parameters were changed. Identical standardized inputs do **not** guarantee identical output from different transformation algorithms, datum settings, averaging order, or output rounding. Previously converted files must be regenerated when their original transformation inputs differ from the canonical observations.
 
@@ -107,7 +112,7 @@ Existing projected-coordinate imports remain map-only: original N/E/Z are retain
 - Decimal/DMS checks and normalization; ambiguous packed DMS requires explicit selection.
 - Hong Kong range checks, source-line errors and height-datum reminders.
 - `SC43.1`, `.2`, `.3` collapse under point ID `SC43`; all measurements remain available.
-- Unique point/measurement counts and converted mean/sample SD/min/max/range.
+- Distinct-name and measurement counts, with optional grouped statistics for review.
 - OSM mini map, bounding rectangle and chronological playback with recorded times and delay control.
 - Small, Medium, Large and Full screen map controls; hover over GNSS or pasted points in Large/Full screen to read their names.
 - EN/NE switching without reconversion; EN defaults to MicroStation TXYZ order.

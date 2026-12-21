@@ -107,11 +107,43 @@ test("prepared export does not change conversion requests, response precision, H
   input[0].result = after;
   input[1].result = { hkN: 820000, hkE: 830000, hkpd: 10 };
   assert.equal(C.meanCoordinates(input)[0].hkN, response.hkN);
-  assert.equal(C.resultsCsv(input, "EN"), "\uFEFFID,Easting,Northing,mPD\r\nP,832590.509,820358.910,26.009\r\n");
-  assert.equal(C.resultsCsv(input, "NE"), "\uFEFFID,Northing,Easting,mPD\r\nP,820358.910,832590.509,26.009\r\n");
-  assert.equal(C.coordinateText(input), "P,832590.509,820358.910,26.009\r\n");
-  // Topo keeps duplicate/excluded observations and skips failed conversions.
-  assert.equal(C.topoCsv(input), "\uFEFFPoint name,hkN,hkE,hkpd\r\nP.1,820358.910,832590.509,26.009\r\nP.1,820000.000,830000.000,10.000\r\n");
+  const en = "P.1,832590.509,820358.910,26.009\r\nP.1,830000.000,820000.000,10.000\r\n";
+  const ne = "P.1,820358.910,832590.509,26.009\r\nP.1,820000.000,830000.000,10.000\r\n";
+  assert.equal(C.resultsCsv(input, "EN"), "\uFEFFID,Easting,Northing,mPD\r\n" + en);
+  assert.equal(C.resultsCsv(input, "NE"), "\uFEFFID,Northing,Easting,mPD\r\n" + ne);
+  assert.equal(C.coordinateText(input), en);
+  assert.equal(C.coordinateText(input, "NE"), ne);
+  assert.equal(
+    C.topoCsv(input),
+    "\uFEFFPoint name,hkN,hkE,hkpd,Survey Mode\r\n" + ne.replaceAll("\r\n", ",\r\n"),
+  );
+});
+
+test("Topo CSV preserves original survey labels and filters Laser, IMU, Tilt and Bubble", () => {
+  const readings = [
+    ["P.1", "Laser"],
+    ["P.1", "IMU"],
+    ["P.2", "BuBbLe"],
+    ["P.3", "Tilt"],
+    ["P.4", "Receiver test"],
+    ["P.5", ""],
+    ["FAILED", "Laser"],
+  ];
+  const raw = ["Name,E,N,Z,L,B,84H,Survey Mode", ...readings.map(([name, mode]) =>
+    `${name},0,0,0,114.14118,22.32224,23.128,${mode}`,
+  )].join("\n");
+  const parsed = C.parseExport(raw);
+  assert.deepEqual(parsed.issues, []);
+  const points = parsed.points.map((point, index) =>
+    index === readings.length - 1 ? { ...point, status: "error" } : { ...point, result: C.EXPECTED },
+  );
+  const [header, ...all] = rows(C.topoCsv(points));
+  assert.deepEqual(header, ["Point name", "hkN", "hkE", "hkpd", "Survey Mode"]);
+  assert.deepEqual(all.map((row) => [row[0], row[4]]), readings.slice(0, -1));
+  assert.deepEqual(rows(C.topoCsv(points, "laser")).slice(1), [all[0]]);
+  assert.deepEqual(rows(C.topoCsv(points, "tilt_bubble")).slice(1), all.slice(1, 4));
+  assert.deepEqual(rows(C.topoCsv([points[6]], "laser")), [header]);
+  assert.doesNotThrow(() => C.parseGridText(C.topoCsv(points)));
 });
 
 test("spreadsheet layout matches ten columns and puts retained statistics in its first five data rows", () => {

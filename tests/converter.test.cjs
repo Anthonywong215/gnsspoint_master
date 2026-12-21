@@ -420,17 +420,17 @@ test("EN/NE reorder real result values and headers consistently without altering
   assert.throws(() => C.resultsCsv([point], "XY"), /NE or EN/);
 });
 
-test("coordinate TXT exports complete point means as TXYZ without BOM, headers or failed groups", () => {
+test("coordinate TXT exports each successful reading without BOM or headers", () => {
   const done = {
     ...C.EXAMPLE,
     name: "DONE.1",
     result: C.EXPECTED,
     status: "done",
   };
-  const failed = { ...C.EXAMPLE, status: "error", error: "Network failure" };
+  const failed = { ...done, result: undefined, status: "error", error: "Network failure" };
   assert.equal(
     C.coordinateText([done, failed], "EN"),
-    "DONE,832590.508,820358.910,26.009\r\n",
+    "DONE.1,832590.508,820358.910,26.009\r\n",
   );
   assert.equal(C.coordinateText([failed], "EN"), "");
   assert.throws(
@@ -552,11 +552,11 @@ test("result exports retain point ID, measurement index and record ID for later 
   assert.match(csv, /26.009,SC43,003,observation-unique,day1.txt,7/);
   assert.equal(
     C.coordinateText([point], "EN"),
-    "SC43,832590.508,820358.910,26.009\r\n",
+    "SC43.003,832590.508,820358.910,26.009\r\n",
   );
 });
 
-test("mean Results CSV is isolated to ID and three coordinate columns with EN as default", () => {
+test("coordinate exports keep successful readings from incomplete groups in the selected order", () => {
   const points = [
     {
       ...C.EXAMPLE,
@@ -578,26 +578,26 @@ test("mean Results CSV is isolated to ID and three coordinate columns with EN as
   ];
   assert.equal(
     C.resultsCsv(points),
-    "\uFEFFID,Easting,Northing,mPD\r\nSC43,830002.000,820001.000,11.000\r\n",
+    "\uFEFFID,Easting,Northing,mPD\r\nSC43.1,830000.000,820000.000,10.000\r\nSC43.2,830004.000,820002.000,12.000\r\nSC44.1,830100.000,820100.000,20.000\r\n",
   );
   assert.equal(
     C.resultsCsv(points, "NE"),
-    "\uFEFFID,Northing,Easting,mPD\r\nSC43,820001.000,830002.000,11.000\r\n",
+    "\uFEFFID,Northing,Easting,mPD\r\nSC43.1,820000.000,830000.000,10.000\r\nSC43.2,820002.000,830004.000,12.000\r\nSC44.1,820100.000,830100.000,20.000\r\n",
   );
   assert.equal(
     C.coordinateText(points),
-    "SC43,830002.000,820001.000,11.000\r\n",
+    "SC43.1,830000.000,820000.000,10.000\r\nSC43.2,830004.000,820002.000,12.000\r\nSC44.1,830100.000,820100.000,20.000\r\n",
   );
   assert.equal(
     C.coordinateText(points, "NE"),
-    "SC43,820001.000,830002.000,11.000\r\n",
+    "SC43.1,820000.000,830000.000,10.000\r\nSC43.2,820002.000,830004.000,12.000\r\nSC44.1,820100.000,830100.000,20.000\r\n",
   );
   assert.equal(C.meanCoordinates(points).length, 1);
   assert.equal(C.groupMeasurements(points)[1].convertedCount, 1);
   assert.equal(JSON.parse(C.resultsJson(points)).length, 5);
 });
 
-test("mean exports combine measurements across files and reject unsafe TXYZ delimiters", () => {
+test("TXYZ preserves duplicate names across files and rejects unsafe delimiters", () => {
   const first = {
     ...C.EXAMPLE,
     name: "P.1",
@@ -612,13 +612,13 @@ test("mean exports combine measurements across files and reject unsafe TXYZ deli
   };
   assert.equal(
     C.coordinateText([first, second]),
-    "P,830000.002,820000.002,10.002\r\n",
+    "P.1,830000.001,820000.001,10.001\r\nP.1,830000.003,820000.003,10.003\r\n",
   );
   assert.throws(
     () => C.coordinateText([{ ...first, name: "P,unsafe.1" }]),
     /not supported by TXYZ/,
   );
-  assert.match(C.resultsCsv([{ ...first, name: "P,unsafe.1" }]), /"P,unsafe"/);
+  assert.match(C.resultsCsv([{ ...first, name: "P,unsafe.1" }]), /"P,unsafe\.1"/);
   assert.equal(C.resultsCsv([]), "\uFEFFID,Easting,Northing,mPD\r\n");
 });
 

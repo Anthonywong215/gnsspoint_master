@@ -14,10 +14,15 @@
     converting: false,
     controller: null,
     outputOrder: "EN",
-    view: "grouped",
+    view: "measurements",
     expanded: new Set(),
   };
   const PAGE_SIZE = 50;
+  const topoDownloads = [
+    { id: "topo-button", filter: "all", detail: "topo" },
+    { id: "topo-laser-button", filter: "laser", detail: "topo_laser" },
+    { id: "topo-tilt-bubble-button", filter: "tilt_bubble", detail: "topo_tilt_bubble" },
+  ];
   const ui = Object.fromEntries(
     [
       "file-input",
@@ -31,7 +36,7 @@
       "prepared-text-button",
       "results-button",
       "measurements-button",
-      "topo-button",
+      ...topoDownloads.map(({ id }) => id),
       "statistics-button",
       "coordinate-button",
       "json-button",
@@ -199,25 +204,26 @@
   function render() {
     window.GnssMap?.update([...state.points, ...state.gridPoints]);
     const busy = state.importing || state.converting;
-    window.GnssAnalysis?.render(state.points, { busy });
+    const grouped = state.view === "grouped";
+    $("analysis-panel").hidden = !grouped;
+    if (grouped) window.GnssAnalysis?.render(state.points, { busy });
     $("grid-load-button").disabled = busy;
     $("grid-clear-button").disabled = busy;
     $("grid-input").disabled = busy;
     $("grid-column-order").disabled = busy;
     $("grid-stop-button").hidden = !state.gridLoading;
     const total = state.points.length;
-    const groups = C.groupMeasurements(state.points);
-    const grouped = state.view === "grouped";
-    const entries = grouped ? groups : state.points;
+    const entries = grouped ? C.groupMeasurements(state.points) : state.points;
     $("points-body").closest("table").querySelector("th").textContent = grouped
       ? "Point ID / measurement"
       : "Measurement name";
-    const done = state.points.filter((p) => p.result).length;
-    const pending = state.points.filter((p) => !p.result).length;
+    const converted = state.points.filter((p) => p.result);
+    const done = converted.length;
+    const pending = total - done;
     const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
     state.page = Math.min(state.page, pages - 1);
     $("point-count").textContent = total.toLocaleString();
-    $("unique-point-count").textContent = groups.length.toLocaleString();
+    $("unique-point-count").textContent = new Set(state.points.map((p) => p.name)).size.toLocaleString();
     $("ready-count").textContent = pending.toLocaleString();
     $("converted-count").textContent = done.toLocaleString();
     ui["file-input"].disabled = busy;
@@ -248,24 +254,21 @@
     );
     const coordinateFilename = C.coordinateFilename(state.points, state.outputOrder);
     $("export-filename-note").textContent =
-      `Prepared files use ${C.exportFilename(state.points, "reduced", "csv")} / .txt. Mean results use ${C.exportFilename(state.points, "converted", "csv")} and ${coordinateFilename}. Multiple source names are combined.`;
-    const means = C.meanCoordinates(state.points);
-    ui["results-button"].disabled = busy || !means.length;
+      `Prepared files use ${C.exportFilename(state.points, "reduced", "csv")} / .txt. Converted downloads use ${C.exportFilename(state.points, "converted", "csv")} and ${coordinateFilename}. Multiple source names are combined.`;
+    ui["results-button"].disabled = busy || !done;
     ui["results-button"].title = C.exportFilename(
       state.points,
       "converted",
       "csv",
     );
     ui["measurements-button"].disabled = busy || !done;
-    ui["topo-button"].disabled = busy || !done;
-    ui["topo-button"].title = C.exportFilename(
-      state.points,
-      "converted",
-      "csv",
-      "topo",
-    );
-    ui["statistics-button"].disabled = busy || !done;
-    ui["coordinate-button"].disabled = busy || !means.length;
+    for (const { id, filter, detail } of topoDownloads) {
+      ui[id].disabled = busy || !C.topoReadings(converted, filter).length;
+      ui[id].title = C.exportFilename(state.points, "converted", "csv", detail);
+    }
+    ui["statistics-button"].hidden = !grouped;
+    ui["statistics-button"].disabled = busy || !done || !grouped;
+    ui["coordinate-button"].disabled = busy || !done;
     ui["coordinate-button"].title = coordinateFilename;
     ui["coordinate-button"].textContent =
       state.outputOrder === "EN" ? "↓ TXYZ TXT" : "↓ TYXZ TXT";
@@ -292,40 +295,33 @@
       }),
     );
     $("output-order-note").textContent =
-      `Mean results use ${state.outputOrder === "EN" ? "ID, Easting, Northing, mPD (TXYZ)" : "ID, Northing, Easting, mPD (TYXZ)"}. Each unique point contributes the mean of all its readings after conversion.`;
-    $("mean-first-heading").textContent =
+      `Results CSV and TXT use ${state.outputOrder === "EN" ? "ID, Easting, Northing, mPD (TXYZ)" : "ID, Northing, Easting, mPD (TYXZ)"}. Each converted reading keeps its original name.`;
+    $("export-first-heading").textContent =
       state.outputOrder === "EN" ? "Easting" : "Northing";
-    $("mean-second-heading").textContent =
+    $("export-second-heading").textContent =
       state.outputOrder === "EN" ? "Northing" : "Easting";
-    $("mean-export-summary").textContent =
-      `${means.length.toLocaleString()} of ${groups.length.toLocaleString()} unique point means ready. ${groups.length - means.length} point(s) have incomplete conversions. CSV has four columns; the converted TXT has the same values without a header. Means are in metres, to 3 decimal places.`;
-    const meanBody = $("mean-results-body");
-    meanBody.replaceChildren();
-    for (const point of means.slice(0, 10)) {
+    $("coordinate-export-summary").textContent =
+      `${done.toLocaleString()} of ${total.toLocaleString()} readings ready in import order. Repeated names appear on separate rows. TXT uses the same values as Results CSV without a header.`;
+    const exportBody = $("export-results-body");
+    exportBody.replaceChildren();
+    for (const values of C.convertedRows(converted.slice(0, 10), state.outputOrder)) {
       const row = element("tr");
-      row.append(
-        element("td", point.pointId),
-        ...C.outputKeys(state.outputOrder).map((key) =>
-          element("td", point[key].toFixed(3)),
-        ),
-      );
-      meanBody.append(row);
+      row.append(...values.map((value) => element("td", value)));
+      exportBody.append(row);
     }
-    if (!means.length) {
+    if (!done) {
       const row = element("tr"),
         cell = element(
           "td",
-          "Convert all measurements for a point to prepare its mean coordinates.",
+          "Convert measurements to prepare coordinates for export.",
         );
       cell.colSpan = 4;
       row.append(cell);
-      meanBody.append(row);
+      exportBody.append(row);
     }
-    $("mean-export-caption").textContent =
-      means.length > 10
-        ? `Showing the first 10 means; downloads include all ${means.length}.`
-        : `${means.length} unique mean-coordinate row(s).`;
-    $("expand-groups-button").disabled = !groups.length || !grouped;
+    $("coordinate-export-caption").textContent =
+      done > 10 ? `Showing the first 10 readings. Downloads include all ${done}.` : "";
+    $("expand-groups-button").disabled = !grouped || !entries.length;
     $("collapse-groups-button").disabled = !state.expanded.size || !grouped;
     ui["previous-button"].disabled = state.page === 0;
     ui["next-button"].disabled = state.page >= pages - 1;
@@ -337,15 +333,26 @@
     $("file-list").replaceChildren(
       ...state.files.map((file) => {
         const li = element("li");
+        const filename = element("span", file.name, "filename");
+        if (file.missingSurveyMode) {
+          const message = file.missingSurveyMode === file.count
+            ? "Missing survey mode"
+            : `Missing survey mode in ${file.missingSurveyMode} of ${file.count} readings`;
+          const warning = element("span", "⚠︎", "file-mode-warning");
+          warning.title = message;
+          warning.setAttribute("role", "img");
+          warning.setAttribute("aria-label", message);
+          filename.append(warning);
+        }
         const details = element("div", undefined, "file-meta");
         details.append(
           element(
             "div",
-            `${file.profile} · ${file.uniqueCount} unique points · ${file.count} measurements · ${describeFormats(file.formatCounts)}${file.rejected ? ` · ${file.rejected} rejected` : ""}`,
+            `${file.profile} · ${file.uniqueCount} distinct names · ${file.count} measurements · ${describeFormats(file.formatCounts)}${file.rejected ? ` · ${file.rejected} rejected` : ""}`,
           ),
           element("div", file.fieldMapping),
         );
-        li.append(element("span", file.name, "filename"), details);
+        li.append(filename, details);
         return li;
       }),
     );
@@ -551,7 +558,8 @@
         state.files.push({
           name: file.name,
           count: result.points.length,
-          uniqueCount: C.groupMeasurements(result.points).length,
+          missingSurveyMode: result.points.filter((point) => !point.surveyMode).length,
+          uniqueCount: new Set(result.points.map((point) => point.name)).size,
           rejected: result.issues.length,
           formatCounts: result.formatCounts,
           profile: result.profile,
@@ -570,7 +578,7 @@
     state.page = 0;
     ui["file-input"].value = "";
     announce(
-      `${added.toLocaleString()} measurements added. Workspace: ${C.groupMeasurements(state.points).length.toLocaleString()} unique points / ${state.points.length.toLocaleString()} measurements.${added ? ` Interpreted as ${describeFormats(formats)}.` : ""}${rejected ? ` ${rejected} row or file issue${rejected === 1 ? "" : "s"}; expand the import issues to review.` : " Ready for conversion."}`,
+      `${added.toLocaleString()} measurements added. ${state.points.length.toLocaleString()} measurements in the workspace.${added ? ` Interpreted as ${describeFormats(formats)}.` : ""}${rejected ? ` ${rejected} row or file issue${rejected === 1 ? "" : "s"}. Expand the import issues to review.` : " Ready for conversion."}`,
       !added && !gridPoints.length,
     );
     render();
@@ -847,9 +855,9 @@
         ? " Manual Example 3 matches the expected result."
         : " The live Example 3 result differs from the manual; review the returned values.";
     }
-    const exportCount = C.meanCoordinates(state.points).length;
+    const exportCount = state.points.filter((point) => point.result).length;
     if (exportCount)
-      message += ` ${exportCount} complete point mean(s) ready in Results CSV and converted TXT.`;
+      message += ` ${exportCount} individual readings ready in Results CSV and converted TXT.`;
     announce(message, failed.length > 0);
     render();
   }
@@ -925,6 +933,8 @@
     state.files = [];
     state.issues = [];
     state.page = 0;
+    state.view = "measurements";
+    $("point-view").value = state.view;
     state.expanded.clear();
     $("progress-wrap").hidden = true;
     ui["file-input"].value = "";
@@ -963,13 +973,15 @@
       "text/csv;charset=utf-8",
     ),
   );
-  ui["topo-button"].addEventListener("click", () =>
-    download(
-      C.topoCsv(state.points),
-      C.exportFilename(state.points, "converted", "csv", "topo"),
-      "text/csv;charset=utf-8",
-    ),
-  );
+  for (const { id, filter, detail } of topoDownloads) {
+    ui[id].addEventListener("click", () =>
+      download(
+        C.topoCsv(state.points, filter),
+        C.exportFilename(state.points, "converted", "csv", detail),
+        "text/csv;charset=utf-8",
+      ),
+    );
+  }
   ui["statistics-button"].addEventListener("click", () =>
     download(
       C.pointStatisticsCsv(state.points, state.outputOrder),

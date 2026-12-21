@@ -490,8 +490,8 @@
             <option value="NE">ID, Northing, Easting, mPD · TYXZ</option>
           </select>
           <p id="output-order-note">
-            Mean results default to ID, Easting, Northing, mPD. Each unique
-            point contributes one mean after all its measurements convert.
+            Results CSV and TXT default to ID, Easting, Northing, mPD. Each
+            converted reading keeps its original name.
           </p>
         </div>
         <p id="export-filename-note" class="mean-export-note">
@@ -501,8 +501,8 @@
         <div class="group-controls">
           <label for="point-view">Review</label
           ><select id="point-view" aria-describedby="grouping-note">
-            <option value="grouped">Group by unique point ID</option>
-            <option value="measurements">All measurements</option></select
+            <option value="measurements" selected>All measurements</option>
+            <option value="grouped">Group by point ID for analysis</option></select
           ><button
             id="expand-groups-button"
             type="button"
@@ -519,15 +519,14 @@
             Collapse all
           </button>
           <p id="grouping-note">
-            SC43.1, SC43.2, SC43.3 → Point ID SC43. Group rows show
-            converted-measurement means; expand for every original reading and
-            its statistics. Counts include all files.
+            Use grouped analysis for readings you know belong to the same
+            survey point. Coordinate downloads keep each reading separate.
           </p>
         </div>
         <div class="summary-strip">
           <div>
             <span class="stat-number" id="unique-point-count">0</span
-            ><span>unique points</span>
+            ><span>distinct names</span>
           </div>
           <div>
             <span class="stat-number" id="point-count">0</span
@@ -579,9 +578,24 @@
             >
               ↓ Topo CSV</button
             ><button
+              id="topo-laser-button"
+              type="button"
+              class="text-button"
+              disabled
+            >
+              ↓ Laser Topo CSV</button
+            ><button
+              id="topo-tilt-bubble-button"
+              type="button"
+              class="text-button"
+              disabled
+            >
+              ↓ Tilt &amp; Bubble Topo CSV</button
+            ><button
               id="statistics-button"
               type="button"
               class="text-button"
+              hidden
               disabled
             >
               ↓ Point stats CSV</button
@@ -659,7 +673,7 @@
         </div>
       </section>
 
-      <section class="panel analysis-panel" aria-labelledby="analysis-heading">
+      <section id="analysis-panel" class="panel analysis-panel" aria-labelledby="analysis-heading" hidden>
         <div class="panel-heading">
           <div>
             <p class="eyebrow">REVIEW REPEATED MEASUREMENTS</p>
@@ -667,8 +681,8 @@
           </div>
         </div>
         <p class="analysis-help">
-          Choose a point to review every converted reading. The graphs show
-          direction and drift. Every reading contributes to the exported mean.
+          Choose a point ID to review its readings. Check the original points
+          before using statistics for a reused name.
         </p>
         <div class="analysis-controls">
           <label
@@ -790,12 +804,12 @@
 
       <section
         class="panel mean-export-panel"
-        aria-labelledby="mean-export-heading"
+        aria-labelledby="coordinate-export-heading"
       >
         <div class="panel-heading">
           <div>
             <p class="eyebrow">MICROSTATION COORDINATE EXPORT</p>
-            <h2 id="mean-export-heading">Unique point means</h2>
+            <h2 id="coordinate-export-heading">Converted readings</h2>
           </div>
           <div class="actions">
             <button
@@ -815,24 +829,24 @@
             </button>
           </div>
         </div>
-        <p id="mean-export-summary" class="mean-export-note">
-          Convert every measurement for a point to create one mean-coordinate
-          row. Results CSV and converted TXT follow the selected output order.
+        <p id="coordinate-export-summary" class="mean-export-note">
+          Each successful reading becomes one row, including readings with the
+          same name. Results CSV and TXT follow the selected output order.
         </p>
         <div class="table-scroll">
-          <table aria-label="Unique point mean coordinates for CAD export">
+          <table aria-label="Individual converted coordinates for CAD export">
             <thead>
               <tr>
                 <th scope="col">ID</th>
-                <th scope="col" id="mean-first-heading">Easting</th>
-                <th scope="col" id="mean-second-heading">Northing</th>
+                <th scope="col" id="export-first-heading">Easting</th>
+                <th scope="col" id="export-second-heading">Northing</th>
                 <th scope="col">mPD</th>
               </tr>
             </thead>
-            <tbody id="mean-results-body"></tbody>
+            <tbody id="export-results-body"></tbody>
           </table>
         </div>
-        <p id="mean-export-caption" class="mean-export-note"></p>
+        <p id="coordinate-export-caption" class="mean-export-note"></p>
       </section>
       <details class="example-details">
         <summary>Reference check · Manual Example 3</summary>
