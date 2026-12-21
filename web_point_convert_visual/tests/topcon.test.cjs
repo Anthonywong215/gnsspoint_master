@@ -20,12 +20,13 @@ test("Topcon maps B/L/84H precisely and ignores Elevation and projected E/N/Z", 
   assert.equal(point.long, "114.14118000");
   assert.equal(point.inputAngles.latitude, "22.322240000000");
   assert.equal(point.inputAngles.longitude, "114.141180000000");
-  assert.equal(point.elevation, "23.128");
+  assert.equal(point.elevation, "23.12800000");
+  assert.equal(point.rawObservation.cells[point.rawObservation.headers.indexOf("84H")], "23.128");
   assert.equal(point.sourceFormat, "Topcon");
   const params = new URL(C.buildUrl(point)).searchParams;
   assert.equal(params.get("lat"), "22.32224000");
   assert.equal(params.get("long"), "114.14118000");
-  assert.equal(params.get("h"), "23.128");
+  assert.equal(params.get("h"), "23.12800000");
   assert.deepEqual(C.coordinateBounds(result.points), {
     south: 22.32223999,
     west: 114.14117999,
@@ -47,6 +48,7 @@ test("Topcon requires unambiguous B/L/84H, with no fallback to Elevation or Z", 
   );
   assert.equal(emptyHeight.points.length, 0);
   assert.equal(emptyHeight.issues.length, 1);
+  assert.match(emptyHeight.issues[0].message, /84H/);
 });
 
 test("Topcon column order, case, separators and DMS keep existing guardrails", () => {

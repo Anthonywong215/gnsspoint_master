@@ -81,20 +81,28 @@ test("geographic means average standardized observations exactly before truncati
 
 test("raw precision is audit-only and never influences requests, means, QC or manual export", async () => {
   const parsed = C.parseExport(
-    "Name,B,L,84H,E,N,Z\n" +
-    "P.1,22.32224001999999999,114.14118002999999999,23.1280001,832000.123456,820000.987654,9.123400\n",
+    "Name,E,N,Z,L,B,84H\n" +
+    "P.1,832000.123456,820000.987654,9.123400,114.14118002999999999,22.32224001999999999,-23.12800000999999999\n",
   );
   assert.deepEqual(parsed.issues, []);
   const point = parsed.points[0];
   assert.equal(point.lat, "22.32224001");
   assert.equal(point.long, "114.14118002");
-  assert.equal(point.rawObservation.cells[4], "832000.123456");
+  assert.equal(point.elevation, "-23.12800000");
+  assert.equal(point.rawObservation.cells[1], "832000.123456");
+  assert.equal(point.rawObservation.cells[6], "-23.12800000999999999");
   const json = JSON.parse(C.resultsJson([point]))[0];
   assert.deepEqual(json.canonicalCoordinates, { lat: point.lat, long: point.long });
   assert.deepEqual(json.rawObservation, point.rawObservation);
   const audit = C.parseDelimited(C.measurementsCsv([point]).replace(/^\uFEFF/, ""), ",");
   assert.deepEqual(JSON.parse(audit[1].cells[audit[0].cells.indexOf("Original observation JSON")]), point.rawObservation);
   const url = C.buildUrl(point), csv = C.preparedCsv([point]);
+  assert.equal(new URL(url).searchParams.get("h"), "-23.12800000");
+  assert.equal(csv, "\uFEFFID,Latitude,Longitude,Height\r\nP.1,22.32224001,114.14118002,-23.12800000\r\n");
+  // A caller holding an older Topcon object gets the same request and export.
+  const olderPoint = { ...point, elevation: point.rawObservation.cells[6] };
+  assert.equal(C.buildUrl(olderPoint), url);
+  assert.equal(C.preparedCsv([olderPoint]), csv);
   point.inputAngles.latitude = "89.9999999999999";
   point.inputAngles.longitude = "179.999999999999";
   point.rawObservation.cells.fill("INVALID AUDIT VALUE");
@@ -117,7 +125,7 @@ test("raw precision is audit-only and never influences requests, means, QC or ma
 const secondaryPath = path.join(__dirname, "../web_point_convert_visual/converter.js");
 test("both runnable copies implement the same precision contract", { skip: !fs.existsSync(secondaryPath) }, () => {
   const secondary = require(secondaryPath);
-  const row = "ID,Latitude,Longitude,Height\nP.1,22.322241239999,114.141181239999,1.2300";
+  const row = "Name,E,N,Z,L,B,84H\nP.1,832000,820000,9,114.141181239999,22.322241239999,1.2300000099";
   assert.deepEqual(secondary.parseExport(row), C.parseExport(row));
   assert.equal(secondary.buildUrl(secondary.parseExport(row).points[0]), C.buildUrl(C.parseExport(row).points[0]));
 });

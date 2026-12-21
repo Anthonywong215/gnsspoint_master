@@ -669,7 +669,7 @@ test(
             assert.equal(parsed.points[i].rawObservation.cells[headers.indexOf(column)], original);
             // Independent string slicing oracle for these plain-decimal fixtures.
             const [integer, fraction = ""] = original.split(".");
-            const expected = ["lat", "long"].includes(key)
+            const expected = ["lat", "long"].includes(key) || (topcon && key === "elevation")
               ? `${integer}.${fraction.padEnd(8, "0").slice(0, 8)}` : original;
             assert.equal(parsed.points[i][key], expected, `${file}:${i + 2} ${column}`);
           }

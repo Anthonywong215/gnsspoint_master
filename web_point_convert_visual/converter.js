@@ -40,7 +40,7 @@
       .replace(/[\s_.-]/g, "");
   const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
   const ANGLE_FORMATS = ["auto", "decimal", "dms", "packed"];
-  const ANGLE_SCALE = 100000000n;
+  const DECIMAL_SCALE = 100000000n;
   const PRECISION_POLICY = "decimal-truncate-toward-zero-8dp-v1";
 
   // Parse decimal text as a rational before any floating-point arithmetic.
@@ -62,16 +62,25 @@
     };
   }
 
-  function formatAngleUnits(units) {
+  function formatEightDecimalUnits(units) {
     const negative = units < 0n;
     const digits = String(negative ? -units : units).padStart(9, "0");
     // Canonical zero has no minus sign; BigInt division truncates toward zero.
     return `${negative ? "-" : ""}${digits.slice(0, -8)}.${digits.slice(-8)}`;
   }
 
-  function truncateAngle(input) {
+  function truncateDecimal8(input) {
     const { numerator, denominator } = decimalFraction(input);
-    return formatAngleUnits(numerator * ANGLE_SCALE / denominator);
+    return formatEightDecimalUnits(numerator * DECIMAL_SCALE / denominator);
+  }
+
+  function canonicalElevation(point) {
+    if (point.sourceFormat !== "Topcon") return point.elevation;
+    try {
+      return truncateDecimal8(point.elevation);
+    } catch (error) {
+      throw new Error(`Invalid Topcon 84H ellipsoidal height. ${error.message}`);
+    }
   }
 
   function canonicalCoordinates(point) {
@@ -90,9 +99,9 @@
     if (!values.length) throw new Error("At least one angle is required for a mean.");
     const sum = values.reduce((total, value) => {
       const angle = decimalFraction(parseAngle(value, axis).value);
-      return total + angle.numerator * ANGLE_SCALE / angle.denominator;
+      return total + angle.numerator * DECIMAL_SCALE / angle.denominator;
     }, 0n);
-    return formatAngleUnits(sum / BigInt(values.length));
+    return formatEightDecimalUnits(sum / BigInt(values.length));
   }
 
   function parseCollectionTimestamp(date, time) {
@@ -405,7 +414,7 @@
         `${label} exceeds ${limit}°. Check the angle format and whether latitude and longitude are swapped.`,
       );
     return {
-      value: formatAngleUnits(numerator * ANGLE_SCALE / denominator),
+      value: formatEightDecimalUnits(numerator * DECIMAL_SCALE / denominator),
       format: detected,
       original: String(input).trim(),
     };
@@ -698,6 +707,7 @@
         const longitude = parseAngle(point.long, "long", angleFormat);
         point.lat = latitude.value;
         point.long = longitude.value;
+        point.elevation = canonicalElevation(point);
         point.inputAngles = {
           latitude: latitude.original,
           longitude: longitude.original,
@@ -738,14 +748,15 @@
 
   function buildUrl(point) {
     const coordinates = canonicalCoordinates(point);
-    const problem = validatePoint({ ...point, ...coordinates });
+    const elevation = canonicalElevation(point);
+    const problem = validatePoint({ ...point, ...coordinates, elevation });
     if (problem) throw new Error(problem);
     const params = new URLSearchParams({
       inSys: "wgsgeog",
       outSys: "hkgrid",
       lat: coordinates.lat,
       long: coordinates.long,
-      h: point.elevation,
+      h: elevation,
       inUnit: "decDeg",
     });
     return `${ENDPOINT}?${params}`;
@@ -1099,7 +1110,7 @@
           safeName(p.name),
           coordinates.lat,
           coordinates.long,
-          p.elevation,
+          canonicalElevation(p),
         ];
       }),
     );
@@ -1143,7 +1154,7 @@
         p.line || "",
         canonicalCoordinates(p).lat,
         canonicalCoordinates(p).long,
-        p.elevation,
+        canonicalElevation(p),
         p.inputAngles?.latitude ?? p.lat,
         p.inputAngles?.longitude ?? p.long,
         p.inputAngles?.latitudeFormat || "decimal",
@@ -1358,7 +1369,7 @@
         canonicalCoordinates: canonicalCoordinates(p),
         precisionPolicy: p.precisionPolicy || PRECISION_POLICY,
         rawObservation: p.rawObservation,
-        elevation: Number(p.elevation),
+        elevation: Number(canonicalElevation(p)),
         inputAngles: p.inputAngles,
         collectedAt: p.collectedAt,
         status: p.status,
@@ -1378,7 +1389,7 @@
     EXAMPLE,
     EXPECTED,
     PRECISION_POLICY,
-    truncateAngle,
+    truncateAngle: truncateDecimal8,
     canonicalCoordinates,
     meanAngle,
     parseCollectionTimestamp,

@@ -1,6 +1,6 @@
 # GNSS → HK1980 coordinate converter
 
-**By Anthony Wong · Version 1.1.1**
+**By Anthony Wong · Version 1.1.2**
 
 A local website for preparing GNSS exports, converting individual WGS84 readings with the Hong Kong Lands Department API, and exporting one mean coordinate per unique survey point for CAD.
 
@@ -91,7 +91,7 @@ The original import name is preserved without its extension. For `20261106_Topco
 
 Multiple source names are combined for a combined export; very long names are shortened. The reference example uses `manual_example`. The page displays the file names beside the output controls, and download button tooltips show their names.
 
-Prepared CSV uses `ID,Latitude,Longitude,Height` for upload to the [LandsD coordinate converter](https://www.geodetic.gov.hk/en/services/tform/tform.aspx), linked beside its download button. Immediately after parsing, each observation's latitude and longitude are **truncated toward zero to exactly eight decimal places**, including trailing zeros (for example `22.322240019 → 22.32224001`, `-22.322240019 → -22.32224001`). Only those canonical values are used for range QC, subsequent calculations, direct requests, and government/manual Prepared CSV/TXT. No calculation falls back to the original precision. Height retains its source precision and ellipsoidal-height mapping. Reimporting a prepared file produces the identical transformation request.
+Prepared CSV uses `ID,Latitude,Longitude,Height` for upload to the [LandsD coordinate converter](https://www.geodetic.gov.hk/en/services/tform/tform.aspx), linked beside its download button. Immediately after parsing, latitude, longitude and Topcon's `84H` ellipsoidal height are **truncated toward zero to exactly eight decimal places**, including trailing zeros (for example `22.322240019 → 22.32224001`, `-22.322240019 → -22.32224001`). The app uses these values in range checks, calculations, direct requests and Prepared CSV/TXT. The original values are available in the audit fields. Other receiver formats use the height precision specified by their source file. Reimporting a prepared file produces the identical transformation request.
 
 Decimal text and scientific notation are parsed with exact integer arithmetic. DMS and explicitly selected packed DMS are converted as exact rational values, then truncated once; there is no intermediate binary multiplication or rounding. Negative values truncate toward zero; zero is written `0.00000000`. Inputs over 4096 characters or with decimal exponents outside ±10000 are rejected explicitly. Global angle limits and DMS components are checked before truncation; Hong Kong service bounds are checked on the canonical working coordinates.
 

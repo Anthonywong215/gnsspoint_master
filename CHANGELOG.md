@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Truncate Topcon `84H` to eight decimals at import, alongside `B` and `L`. Use those three working values in LandsD requests and prepared downloads, and retain the original row for audit.
+
 ## 1.1.1
 
 - Rebuild the portable app with eight-decimal LandsD requests. Label the prepared CSV as the LandsD upload file and check live request parity with source coordinates that have extra digits.

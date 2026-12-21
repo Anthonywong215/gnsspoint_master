@@ -12,7 +12,7 @@
 <a href="#other-downloads">Other downloads</a>
 <a href="#troubleshooting">Troubleshooting</a>
 <a href="#reference-check">Reference check</a></nav><h1 id="user-guide">User guide</h1>
-<p><strong>GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.1</strong></p>
+<p><strong>GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.2</strong></p>
 <p>From receiver TXT exports to unique-point mean coordinates for MicroStation.</p>
 <h2 id="1-open-the-website">1. Open the website</h2>
 <p>Extract the ZIP first. On Windows, double-click <code>start.cmd</code> and keep its server window open. It opens <code>http://127.0.0.1:8080</code>. Use Node.js 22 or later; no package installation is needed. On macOS/Linux, run <code>npm start</code> in the extracted folder and visit the same address.</p>
@@ -92,7 +92,7 @@ SC43,832590.508,820358.910,26.009</code></pre>
 <li><strong>Measurements CSV:</strong> all readings, point/record IDs, source, time, individual coordinates/errors, exclusion flags and reasons.</li>
 <li><strong>Point stats CSV:</strong> one row per ID; original counts/mean/sample SD/min/max/range plus retained counts/mean/SD. Includes partial groups for analysis.</li>
 <li><strong>JSON:</strong> individual readings with named coordinates, provenance and exclusion flags/reasons; excluded observations are retained.</li>
-<li><strong>Prepared CSV:</strong> exactly <code>ID,Latitude,Longitude,Height</code>, with original measurement IDs, DMS normalized to decimal degrees, and WGS84 ellipsoidal height in metres. Latitude and longitude are the same eight-decimal strings already used internally and in direct conversion requests, including trailing zeros, such as <code>22.32224000,114.14118000</code>. Truncation happens at import, never rounding (<code>22.322240019 → 22.32224001</code>; <code>-22.322240019 → -22.32224001</code>). Decimal and DMS arithmetic is exact before truncation. Height retains its source precision. The <strong>LandsD coordinate converter</strong> link beside this download opens <a href="https://www.geodetic.gov.hk/en/services/tform/tform.aspx">the government transformation tool</a> in a new tab. Reimporting this format produces the identical request.</li>
+<li><strong>Prepared CSV:</strong> exactly <code>ID,Latitude,Longitude,Height</code>, with original measurement IDs, DMS normalized to decimal degrees, and WGS84 ellipsoidal height in metres. Latitude, longitude and Topcon <code>84H</code> use the same eight-decimal values already used in the app and in direct LandsD requests. The app truncates toward zero at import and includes trailing zeros, such as <code>22.32224000,114.14118000,23.12800000</code>. Other receiver formats use the height precision specified by their source file. The <strong>LandsD coordinate converter</strong> link beside this download opens <a href="https://www.geodetic.gov.hk/en/services/tform/tform.aspx">the government transformation tool</a> in a new tab. Reimporting this format produces the identical request.</li>
 </ul>
 <ul>
 <li><strong>Prepared TXT:</strong> the same four fields and header as Prepared CSV, comma-separated, without a BOM.</li>

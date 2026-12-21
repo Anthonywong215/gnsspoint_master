@@ -1,6 +1,6 @@
 # User guide
 
-**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.1**
+**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.2**
 
 From receiver TXT exports to unique-point mean coordinates for MicroStation.
 
@@ -139,7 +139,7 @@ With Northing first selected, the button reads **TYXZ TXT** and downloads `<orig
 - **Measurements CSV:** all readings, point/record IDs, source, time, individual coordinates/errors, exclusion flags and reasons.
 - **Point stats CSV:** one row per ID; original counts/mean/sample SD/min/max/range plus retained counts/mean/SD. Includes partial groups for analysis.
 - **JSON:** individual readings with named coordinates, provenance and exclusion flags/reasons; excluded observations are retained.
-- **Prepared CSV:** exactly `ID,Latitude,Longitude,Height`, with original measurement IDs, DMS normalized to decimal degrees, and WGS84 ellipsoidal height in metres. Latitude and longitude are the same eight-decimal strings already used internally and in direct conversion requests, including trailing zeros, such as `22.32224000,114.14118000`. Truncation happens at import, never rounding (`22.322240019 → 22.32224001`; `-22.322240019 → -22.32224001`). Decimal and DMS arithmetic is exact before truncation. Height retains its source precision. The **LandsD coordinate converter** link beside this download opens [the government transformation tool](https://www.geodetic.gov.hk/en/services/tform/tform.aspx) in a new tab. Reimporting this format produces the identical request.
+- **Prepared CSV:** exactly `ID,Latitude,Longitude,Height`, with original measurement IDs, DMS normalized to decimal degrees, and WGS84 ellipsoidal height in metres. Latitude, longitude and Topcon `84H` use the same eight-decimal values already used in the app and in direct LandsD requests. The app truncates toward zero at import and includes trailing zeros, such as `22.32224000,114.14118000,23.12800000`. Other receiver formats use the height precision specified by their source file. The **LandsD coordinate converter** link beside this download opens [the government transformation tool](https://www.geodetic.gov.hk/en/services/tform/tform.aspx) in a new tab. Reimporting this format produces the identical request.
 
 - **Prepared TXT:** the same four fields and header as Prepared CSV, comma-separated, without a BOM.
 
