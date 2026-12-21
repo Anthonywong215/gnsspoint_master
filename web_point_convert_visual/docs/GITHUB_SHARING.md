@@ -10,7 +10,7 @@ Use the contents of the extracted release folder as the repository source. It in
 2. Upload the extracted folder's **contents**, including `.github`, `.gitignore`, `.gitattributes` and `.editorconfig`.
 3. Keep `README.md` at the root so the overview and relative links display correctly.
 4. Commit the source. Check application runs offline tests and packaging on Node.js 22 and 24.
-5. Create a release tagged `v1.1.0`; attach the ZIP, `.sha256` and manifest JSON from `release/`.
+5. Tag the release with the version in `package.json` and attach its ZIP, `.sha256` and manifest JSON from `release/`.
 
 For Git command-line use, initialize the folder, add files, commit, then add your repository's own remote URL and push. No account, remote URL or credentials are preconfigured.
 

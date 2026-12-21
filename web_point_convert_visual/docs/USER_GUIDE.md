@@ -1,6 +1,6 @@
 # User guide
 
-**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.0**
+**GNSS → HK1980 coordinate converter · Anthony Wong · v1.1.1**
 
 From receiver TXT exports to unique-point mean coordinates for MicroStation.
 

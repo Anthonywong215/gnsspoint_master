@@ -2,13 +2,21 @@
 const assert = require("node:assert/strict");
 const C = require("../converter.js");
 (async () => {
-  const prepared = C.parseExport(C.preparedCsv([C.EXAMPLE])).points[0];
+  // These extra digits shift both projected axes by 1 mm if sent untrimmed.
+  const highPrecision = {
+    ...C.EXAMPLE,
+    lat: "22.3222400099",
+    long: "114.1411800099",
+  };
+  const prepared = C.parseExport(C.preparedCsv([highPrecision])).points[0];
+  assert.equal(C.buildUrl(highPrecision), C.buildUrl(prepared));
+  assert.equal(C.buildUrl(highPrecision), C.buildUrl(C.EXAMPLE));
   const dms = C.parseExport(
     "Point name,Latitude,Longitude,Elevation\nExample,22 19 20.064,114 8 28.248,23.128",
   ).points[0];
   const results = [];
   for (const [label, point] of [
-    ["direct decimal", C.EXAMPLE],
+    ["direct decimal with extra digits", highPrecision],
     ["prepared CSV reimport", prepared],
     ["DMS import", dms],
   ]) {

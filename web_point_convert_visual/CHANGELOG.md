@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
+
+- Rebuild the portable app with eight-decimal LandsD requests. Label the prepared CSV as the LandsD upload file and check live request parity with source coordinates that have extra digits.
+- Match the MicroStation TXT filename suffix to the selected coordinate order (`_TXYZ.txt` or `_TYXZ.txt`).
 
 - Standardize each observation's latitude/longitude immediately after parsing to exactly eight decimals by truncation toward zero. Use exact decimal/rational arithmetic for decimal, scientific, DMS and packed DMS input; use the same canonical strings for range QC, requests and Prepared CSV/TXT. Original precision is audit-only. Preserve complete decoded rows (including supplied projected coordinates) in Measurements CSV/JSON and rejected-row issues. Add exact geographic-angle mean support for explicit callers without changing the app's transform-then-average workflow, projected inputs, height mappings or datum parameters. Test signed boundaries, DMS, audit isolation, reimport parity and existing receiver formats.
 - Fix Chinese SOUTH S20 TXT import: strictly decode UTF-8, UTF-16 LE/BE, GB18030/GBK and Big5 with BOM handling and validated fallback headings. Map simplified/traditional Chinese receiver headings to ellipsoidal height, retain local collection times and all observations, and verify both original 20261130 files (52 rows each).

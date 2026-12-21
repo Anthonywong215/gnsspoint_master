@@ -1,6 +1,6 @@
 # GNSS → HK1980 coordinate converter
 
-**By Anthony Wong · Version 1.1.0**
+**By Anthony Wong · Version 1.1.1**
 
 A local website for preparing GNSS exports, converting individual WGS84 readings with the Hong Kong Lands Department API, and exporting one mean coordinate per unique survey point for CAD.
 
@@ -15,6 +15,7 @@ A local website for preparing GNSS exports, converting individual WGS84 readings
 3. On Windows, double-click **start.cmd**. Elsewhere, run `npm start` from this folder and open [the local website](http://127.0.0.1:8080).
 4. Drag in TXT, CSV or TSV exports. Try [samples/demo_decimal.txt](samples/demo_decimal.txt): six synthetic readings of two unique points.
 5. Click **Convert with LandsD**, then download **Results CSV** or **TXYZ TXT** in **Unique point means**.
+6. For the LandsD website's file upload, use **Prepared CSV for LandsD**. The `_reduced.csv` contains the same eight-decimal latitude and longitude and ellipsoidal height as the direct requests.
 
 Read the [user guide](docs/USER_GUIDE.md), or open the [printable HTML guide](docs/USER_GUIDE.html) in a browser. Opening `index.html` directly supports import, conversion and point overlays; use the launcher for the OSM background.
 
